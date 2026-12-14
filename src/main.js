@@ -17,6 +17,14 @@ const toastContainer = document.getElementById('toast-container');
 const statPlaced = document.getElementById('stat-placed');
 const statLaunched = document.getElementById('stat-launched');
 const timeLabel = document.getElementById('time-label');
+const hudClock = document.getElementById('hud-clock');
+const menuClockDisplay = document.getElementById('menu-clock-display');
+const countdownBanner = document.getElementById('countdown-banner');
+const clockTimeInput = document.getElementById('clock-time-input');
+const btnSetTime = document.getElementById('btn-set-time');
+const btnTime2355 = document.getElementById('btn-time-2355');
+const btnTime235950 = document.getElementById('btn-time-235950');
+const btnTime0000 = document.getElementById('btn-time-0000');
 const hudMusicTitle = document.getElementById('hud-music-title');
 const musicSelect = document.getElementById('music-select');
 const musicVolume = document.getElementById('music-volume');
@@ -826,10 +834,53 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// --- New Year Eve Clock (Default: 23:55:00; NPCs fire ONLY at 00:00:00+!) ---
+// Represented in seconds since 00:00 of Dec 31: 23:55:00 = 86100, 00:00:00 = 86400
+let gameClockSec = 23 * 3600 + 55 * 60;
+let midnightCelebrated = false;
+let midnightBannerTimer = 0;
+
+function formatClock(totalSec) {
+  const sMod = ((Math.floor(totalSec) % 86400) + 86400) % 86400;
+  const hh = String(Math.floor(sMod / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((sMod % 3600) / 60)).padStart(2, '0');
+  const ss = String(sMod % 60).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+function setGameClock(h, m, s = 0) {
+  // Treat 00:00..05:59 as after-midnight New Year (86400+)
+  const base = h < 6 ? 86400 + h * 3600 + m * 60 + s : h * 3600 + m * 60 + s;
+  gameClockSec = base;
+  midnightCelebrated = gameClockSec >= 86400;
+  if (gameClockSec >= 86400) {
+    midnightBannerTimer = 5.0;
+    npcFireworkTimer = 1.5;
+  } else {
+    midnightBannerTimer = 0;
+  }
+  const str = formatClock(gameClockSec);
+  hudClock.textContent = `🕒 ${str}`;
+  menuClockDisplay.textContent = str;
+  showToast(`🕒 Đã chỉnh giờ thành ${str}`);
+}
+
+btnTime2355.addEventListener('click', () => setGameClock(23, 55, 0));
+btnTime235950.addEventListener('click', () => setGameClock(23, 59, 50));
+btnTime0000.addEventListener('click', () => setGameClock(0, 0, 0));
+btnSetTime.addEventListener('click', () => {
+  const val = clockTimeInput.value;
+  if (!val) return;
+  const [hh, mm] = val.split(':').map(Number);
+  if (!Number.isNaN(hh) && !Number.isNaN(mm)) {
+    setGameClock(hh, mm, 0);
+  }
+});
+
 // --- Main Game Loop ---
 const clock = new THREE.Clock();
 let walkBob = 0;
-let npcFireworkTimer = 14.0;
+let npcFireworkTimer = 2.0;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1024,11 +1075,41 @@ function animate() {
   village.update(simDt, elapsed);
   fireworks.emitBonfireEmbers(village.bonfireSpot, simDt);
 
-  // Autonomous NPC group at the end of the road launches a firework only occasionally!
-  npcFireworkTimer -= simDt;
-  if (npcFireworkTimer <= 0) {
+  // Update New Year Clock (ticks 1s per second)
+  gameClockSec += rawDt;
+  const clockStr = formatClock(gameClockSec);
+  hudClock.textContent = `🕒 ${clockStr}`;
+  if (menuClockDisplay) menuClockDisplay.textContent = clockStr;
+
+  const isMidnightNow = gameClockSec >= 86400;
+  const secToMidnight = 86400 - gameClockSec;
+
+  if (!midnightCelebrated && isMidnightNow) {
+    midnightCelebrated = true;
+    midnightBannerTimer = 6.5;
+    village.cheerAt(playerPos);
     fireworks.launchNpcFirework(village.npcFireworkSpot, playerPos);
-    npcFireworkTimer = 18 + Math.random() * 18;
+    npcFireworkTimer = 14 + Math.random() * 16;
+  }
+
+  if (secToMidnight > 0 && secToMidnight <= 10.2) {
+    countdownBanner.classList.remove('hidden');
+    countdownBanner.textContent = `🎆 ${Math.ceil(secToMidnight)} 🎆`;
+  } else if (midnightBannerTimer > 0) {
+    midnightBannerTimer -= rawDt;
+    countdownBanner.classList.remove('hidden');
+    countdownBanner.textContent = '🎆 CHÚC MỪNG NĂM MỚI! 00:00 🎆';
+  } else {
+    countdownBanner.classList.add('hidden');
+  }
+
+  // Autonomous NPC group at the end of the road launches fireworks ONLY at 00:00+!
+  if (isMidnightNow) {
+    npcFireworkTimer -= simDt;
+    if (npcFireworkTimer <= 0) {
+      fireworks.launchNpcFirework(village.npcFireworkSpot, playerPos);
+      npcFireworkTimer = 16 + Math.random() * 18;
+    }
   }
 
   fireworks.update(simDt, playerPos);

@@ -633,6 +633,7 @@ export class VillageWorld {
     g.add(dish);
 
     this._addPottedPlant(g, 2.0, 0, 6.2, 0.78, 0x2e6f34);
+    this._addTetCucPot(g, -2.8, 0, 6.1, 0.95);
     const stack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.45, 0.9), darkMetal);
     stack.position.set(3.6, 0.72, 6.1);
     g.add(stack);
@@ -677,6 +678,8 @@ export class VillageWorld {
     );
     blueCurtain.position.set(-1.6, 2.0, 4.2);
     g.add(blueCurtain);
+
+    this._addTetCucPot(g, 2.0, 0, 5.4, 0.9);
 
     this.scene.add(g);
     this._addCollider(-9.2, zPos, 11.0, 5.6);
@@ -829,8 +832,9 @@ export class VillageWorld {
 
     h.add(bay2);
 
-    // Big lush green tree right between Gian 1 white fence and Gian 2 bamboo blind (exact match to Photo 1!)
-    this._addPottedPlant(h, 3.1, 0, fenceZ + 0.55, 1.35, 0x2d6a32);
+    // 2 CHẬU MAI VÀNG RỰC RỠ ngay trước cửa nhà Tài!
+    this._addMaiVangPot(h, -2.6, 0, fenceZ + 0.55, 1.35);
+    this._addMaiVangPot(h, 3.1, 0, fenceZ + 0.55, 1.48);
 
     this.scene.add(h);
     this._addCollider(-9.2, zPos + 3.0, d + 4.4, 13.0);
@@ -891,6 +895,7 @@ export class VillageWorld {
 
     // Parked Blue Bicycle with basket out front (Photo 2!)
     this._addBicycle(g, -2.5, 0, 6.45, 0x2563eb);
+    this._addTetCucPot(g, 2.9, 0, 6.1, 0.95);
 
     this.scene.add(g);
     this._addCollider(-9.2, zPos, 11.4, 9.2);
@@ -954,6 +959,8 @@ export class VillageWorld {
     );
     treeCrown.position.set(1.2, 3.6, 6.2);
     g.add(treeCrown);
+
+    this._addTetCucPot(g, -3.6, 0, 6.4, 1.0);
 
     this.scene.add(g);
     this._addCollider(-9.2, zPos, 11.8, 9.6);
@@ -1121,6 +1128,9 @@ export class VillageWorld {
     win.position.set(0, 2.0, 3.44);
     h.add(win);
 
+    // Mỗi nhà 1 chậu hoa cúc mâm xôi vàng rực trước cửa!
+    this._addTetCucPot(h, 2.2, 0, 4.35, 0.92);
+
     this.scene.add(h);
     this._addCollider(x, z, 8.0, 8.2);
   }
@@ -1164,12 +1174,101 @@ export class VillageWorld {
     parent.add(g);
   }
 
+  // Chậu Cúc Mâm Xôi Vàng Tết (mỗi nhà 1 chậu!)
+  _addTetCucPot(parent, x, y, z, scale = 0.95) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    const pot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.38 * scale, 0.28 * scale, 0.44 * scale, 8),
+      new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.65 })
+    );
+    pot.position.y = 0.22 * scale;
+    g.add(pot);
+
+    const leaves = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5 * scale, 0.38 * scale, 0.18 * scale, 9),
+      new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 })
+    );
+    leaves.position.y = 0.48 * scale;
+    g.add(leaves);
+
+    const cucDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.52 * scale, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0xca8a04,
+        emissiveIntensity: 0.55,
+        roughness: 0.6,
+      })
+    );
+    cucDome.position.y = 0.54 * scale;
+    g.add(cucDome);
+    parent.add(g);
+  }
+
+  // Chậu Mai Vàng Rực Rỡ trước nhà Tài!
+  _addMaiVangPot(parent, x, y, z, scale = 1.35) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+
+    const pot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45 * scale, 0.34 * scale, 0.52 * scale, 8),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 })
+    );
+    pot.position.y = 0.26 * scale;
+    g.add(pot);
+
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06 * scale, 0.11 * scale, 1.3 * scale, 7),
+      new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 })
+    );
+    trunk.position.y = 0.98 * scale;
+    trunk.rotation.z = 0.08;
+    g.add(trunk);
+
+    const blossomMat = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.85,
+      roughness: 0.45,
+    });
+    const puffs = [
+      [0, 1.68, 0, 0.55],
+      [0.42, 1.45, 0.22, 0.42],
+      [-0.4, 1.5, -0.18, 0.44],
+      [0.18, 2.02, -0.14, 0.38],
+      [-0.2, 1.88, 0.25, 0.36],
+      [0.32, 1.25, -0.28, 0.32],
+    ];
+    puffs.forEach(([ox, oy, oz, r]) => {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r * scale, 1), blossomMat);
+      m.position.set(ox * scale, oy * scale, oz * scale);
+      g.add(m);
+    });
+
+    parent.add(g);
+  }
+
   _buildPowerPolesAndWires() {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.88 });
     const wireMat = new THREE.LineBasicMaterial({ color: 0x111827 });
     const bulbMat = new THREE.MeshStandardMaterial({
-      color: 0xfff3c4, emissive: 0xffc15e, emissiveIntensity: 2.2,
+      color: 0xfffbeb, emissive: 0xffd166, emissiveIntensity: 3.4,
     });
+
+    // Soft glowing streetlamp halo texture
+    const hc = document.createElement('canvas');
+    hc.width = 128;
+    hc.height = 128;
+    const hctx = hc.getContext('2d');
+    const grad = hctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255, 240, 185, 0.95)');
+    grad.addColorStop(0.35, 'rgba(255, 195, 95, 0.45)');
+    grad.addColorStop(1, 'rgba(255, 180, 70, 0)');
+    hctx.fillStyle = grad;
+    hctx.fillRect(0, 0, 128, 128);
+    const haloTex = new THREE.CanvasTexture(hc);
+    const haloMat = new THREE.SpriteMaterial({ map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 
     const poleZs = [-70, -50, -30, -11, 6, 24, 42];
     const wirePoints = [[], [], []];
@@ -1184,13 +1283,19 @@ export class VillageWorld {
       arm.position.set(px + 0.5, 6.8, pz);
       this.scene.add(arm);
 
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), bulbMat);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), bulbMat);
       bulb.position.set(px + 1.1, 6.65, pz);
       this.scene.add(bulb);
 
-      if (idx >= 1 && idx <= 3) {
-        const light = new THREE.PointLight(0xffbd66, 15, 28, 1.5);
-        light.position.set(px + 1.1, 6.4, pz);
+      const halo = new THREE.Sprite(haloMat);
+      halo.position.set(px + 1.1, 6.65, pz);
+      halo.scale.set(3.2, 3.2, 1);
+      this.scene.add(halo);
+
+      // Brighter warm village streetlights illuminating the concrete lane!
+      if (idx >= 1 && idx <= 5) {
+        const light = new THREE.PointLight(0xffcb74, 34, 42, 1.35);
+        light.position.set(px + 1.2, 6.3, pz);
         this.scene.add(light);
       }
 

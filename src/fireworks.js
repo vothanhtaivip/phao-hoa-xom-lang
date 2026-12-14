@@ -1189,8 +1189,8 @@ export class FireworkSystem {
               this._launchShell(
                 muzzle,
                 {
-                  speed: 33,
-                  fuse: 2.35,
+                  speed: 27,
+                  fuse: 2.65,
                   spread: 1.4,
                   burstType: megaTypes[this.megaCycle++ % megaTypes.length],
                   soundType: 'mortarMega',
@@ -1209,8 +1209,8 @@ export class FireworkSystem {
               this._launchShell(
                 muzzle,
                 {
-                  speed: 26 + Math.random() * 3,
-                  fuse: 1.85 + Math.random() * 0.2,
+                  speed: 22 + Math.random() * 2.5,
+                  fuse: 2.15 + Math.random() * 0.25,
                   burstType: smallTypes[this.smallCycle++ % smallTypes.length],
                   soundType: 'mortarSmall',
                   explosionSound: 'medium',
@@ -1251,7 +1251,7 @@ export class FireworkSystem {
           }
         }
       } else if (item.state === 'active') {
-        // --- Z121 BQP (25 Ống Phun Viên — nhịp bắn chậm rãi thưởng thức từng chùm sáng!) ---
+        // --- Z121 BQP (25 Ống Phun Viên — nhịp ~0.95s từng ống cực rõ đẹp!) ---
         if (item.typeId === 'cake25') {
           item.shotCooldown -= dt;
           if (item.shotCooldown <= 0 && item.shotsFired < item.totalShots) {
@@ -1262,26 +1262,26 @@ export class FireworkSystem {
               this._fireZ121PlumeTube(tube.pos, playerPos);
               item.shotsFired++;
             }
-            item.shotCooldown = remaining <= 5 ? 0.42 : 0.64;
+            item.shotCooldown = remaining <= 5 ? 0.68 : 0.96;
             if (item.shotsFired >= item.totalShots) item.state = 'spent';
           }
         } else if (item.typeId === 'cake49' || item.typeId === 'cake100') {
-          // --- Pháo Giàn Trung Quốc 49q & 100q (Nhịp bắn chậm rãi chuẩn thực tế, bay vút êm ái lên trời rồi nổ!) ---
+          // --- Pháo Giàn Trung Quốc 49q & 100q (Nhịp ~0.95s/viên, bay từ từ lên trời cực chill!) ---
           item.shotCooldown -= dt;
           if (item.shotCooldown <= 0 && item.shotsFired < item.totalShots) {
             const remaining = item.totalShots - item.shotsFired;
             let salvo = 1;
-            let nextDelay = 0.56;
+            let nextDelay = 0.96;
 
             if (item.typeId === 'cake49') {
               if (remaining <= 5) salvo = remaining;
-              else if (item.shotsFired >= 30) { salvo = Math.min(2, remaining - 5); nextDelay = 0.55; }
-              else { salvo = 1; nextDelay = 0.56; }
+              else if (item.shotsFired >= 32) { salvo = Math.min(2, remaining - 5); nextDelay = 0.95; }
+              else { salvo = 1; nextDelay = 0.96; }
             } else {
               if (remaining <= 8) salvo = remaining;
-              else if (item.shotsFired >= 72) { salvo = Math.min(3, remaining - 8); nextDelay = 0.62; }
-              else if (item.shotsFired >= 42) { salvo = Math.min(2, remaining - 8); nextDelay = 0.52; }
-              else { salvo = 1; nextDelay = 0.46; }
+              else if (item.shotsFired >= 74) { salvo = Math.min(3, remaining - 8); nextDelay = 1.05; }
+              else if (item.shotsFired >= 44) { salvo = Math.min(2, remaining - 8); nextDelay = 0.92; }
+              else { salvo = 1; nextDelay = 0.88; }
             }
 
             const isFinale = remaining <= (item.typeId === 'cake100' ? 8 : 5);
@@ -1297,10 +1297,10 @@ export class FireworkSystem {
               this._launchShell(
                 tube.pos,
                 {
-                  speed: (isFinale ? 27 : 23.5) + Math.random() * 3.5,
-                  fuse: (isFinale ? 1.95 : 1.72) + Math.random() * 0.25,
-                  fanX: tube.fanRatio * 8.5,
-                  spread: 2.8,
+                  speed: (isFinale ? 23 : 20.5) + Math.random() * 2.5,
+                  fuse: (isFinale ? 2.25 : 2.05) + Math.random() * 0.25,
+                  fanX: tube.fanRatio * 7.2,
+                  spread: 2.4,
                   burstType: bType,
                   soundType: 'cake',
                   explosionSound: isFinale ? 'medium' : (item.shotsFired % 2 === 0 ? 'medium' : 'small'),
@@ -1347,11 +1347,11 @@ export class FireworkSystem {
       }
     }
 
-    // 3. Flying aerial shells (smoother, slightly slower majestic ascent!)
+    // 3. Flying aerial shells (graceful, smooth realistic ascent!)
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const s = this.shells[i];
       s.timer -= dt;
-      s.vel.y -= 6.2 * dt;
+      s.vel.y -= 4.5 * dt;
       if (s.isRocket) {
         s.vel.x += (Math.random() - 0.5) * 14 * dt;
         s.vel.z += (Math.random() - 0.5) * 14 * dt;

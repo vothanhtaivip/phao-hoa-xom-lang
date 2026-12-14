@@ -28,9 +28,11 @@
       </div>
     </div>
     <div class="stats-pill">
-      <span>Pháo trên sân: <strong id="stat-placed">0</strong></span>
+      <span id="hud-clock" class="hud-clock">🕒 23:55:00</span>
       <span class="sep">|</span>
-      <span>Đã bắn: <strong id="stat-launched">0</strong></span>
+      <span>Pháo: <strong id="stat-placed">0</strong></span>
+      <span class="sep">|</span>
+      <span>Bắn: <strong id="stat-launched">0</strong></span>
     </div>
     <div class="music-pill" id="music-hud">
       <span class="music-icon">🎵</span>
@@ -55,6 +57,9 @@
 
   <!-- Toast notifications -->
   <div id="toast-container"></div>
+
+  <!-- New Year Countdown / 00:00 Banner -->
+  <div id="countdown-banner" class="hidden"></div>
 
   <!-- Mobile Top-Right Utility Buttons -->
   <div id="mobile-top-btns" class="mobile-only hidden">
@@ -113,6 +118,21 @@
         <div class="yt-custom-row">
           <input type="text" id="yt-url-input" placeholder="Hoặc dán link YouTube bài bất kỳ..." />
           <button id="btn-add-yt" class="btn-small">Phát</button>
+        </div>
+      </div>
+
+      <div class="clock-box">
+        <div class="clock-box-head">
+          <span>🕒 Giờ Giao Thừa: <strong id="menu-clock-display">23:55:00</strong></span>
+          <div class="clock-quick-btns">
+            <button id="btn-time-2355" class="btn-chip">23:55</button>
+            <button id="btn-time-235950" class="btn-chip">23:59:50</button>
+            <button id="btn-time-0000" class="btn-chip btn-chip-gold">00:00</button>
+          </div>
+        </div>
+        <div class="clock-custom-row">
+          <input type="time" id="clock-time-input" value="23:55" />
+          <button id="btn-set-time" class="btn-small">Đặt giờ</button>
         </div>
       </div>
 
