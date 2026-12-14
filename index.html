@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Pháo Hoa Xóm Làng - Fireworks Mania Việt Nam</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
@@ -55,6 +55,31 @@
 
   <!-- Toast notifications -->
   <div id="toast-container"></div>
+
+  <!-- Mobile Top-Right Utility Buttons -->
+  <div id="mobile-top-btns" class="mobile-only hidden">
+    <button id="m-btn-cam" class="m-chip" title="Đổi góc nhìn">🎥 Góc nhìn</button>
+    <button id="m-btn-dance" class="m-chip" title="Nhảy quẩy">💃 Quẩy</button>
+    <button id="m-btn-preset" class="m-chip" title="Xếp giàn mẫu">🎆 Giàn</button>
+    <button id="m-btn-all" class="m-chip" title="Đốt tất cả">💥 Đốt hết</button>
+    <button id="m-btn-music" class="m-chip" title="Đổi nhạc">🎵 Nhạc</button>
+    <button id="m-btn-clear" class="m-chip" title="Dọn vỏ pháo">🧹 Dọn</button>
+    <button id="m-btn-menu" class="m-chip m-chip-menu" title="Menu & Nhạc">⏸️ Menu</button>
+  </div>
+
+  <!-- Mobile Virtual Thumb Joystick (Bottom Left) -->
+  <div id="mobile-joystick" class="mobile-only hidden">
+    <div id="joystick-base">
+      <div id="joystick-knob"></div>
+    </div>
+  </div>
+
+  <!-- Mobile Primary Action Buttons (Bottom Right) -->
+  <div id="mobile-actions" class="mobile-only hidden">
+    <button id="m-btn-jump" class="m-act-btn m-act-sm">⬆️</button>
+    <button id="m-btn-place" class="m-act-btn m-act-place">📦<span>Đặt/Nạp</span></button>
+    <button id="m-btn-ignite" class="m-act-btn m-act-ignite">🔥<span>Châm/Ngồi</span></button>
+  </div>
 
   <!-- Bottom Inventory Hotbar -->
   <div id="hotbar" class="hidden"></div>

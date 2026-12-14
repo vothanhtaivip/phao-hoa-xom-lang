@@ -24,6 +24,21 @@ const musicFileInput = document.getElementById('music-file-input');
 const ytUrlInput = document.getElementById('yt-url-input');
 const btnAddYt = document.getElementById('btn-add-yt');
 
+// Mobile Touch Elements
+const mobileTopBtns = document.getElementById('mobile-top-btns');
+const mobileJoystick = document.getElementById('mobile-joystick');
+const mobileActions = document.getElementById('mobile-actions');
+const joystickBase = document.getElementById('joystick-base');
+const joystickKnob = document.getElementById('joystick-knob');
+
+const isTouchDevice =
+  window.matchMedia('(pointer: coarse)').matches ||
+  'ontouchstart' in window ||
+  navigator.maxTouchPoints > 0;
+if (isTouchDevice) {
+  document.body.classList.add('is-mobile');
+}
+
 function showToast(msg) {
   const el = document.createElement('div');
   el.className = 'toast';
@@ -225,12 +240,14 @@ const playerVel = new THREE.Vector3();
 let yaw = 0.14;
 let pitch = 0.06;
 let isGrounded = true;
-let isLocked = false;
+let isLocked = false; // True while actively playing (PointerLock on PC or touch-active on Mobile)
 let slowMo = false;
 let isThirdPerson = false;
 let isSitting = false;
 let sitTargetPos = null;
 let danceMode = 0; // 0: off, 1: Quẩy Tết, 2: Lắc lư chill, 3: Nhảy ăn mừng
+let joyX = 0;
+let joyY = 0;
 const DANCE_NAMES = [
   'Dừng nhảy',
   '💃 Quẩy Nhạc Tết (Sôi Động)',
@@ -336,28 +353,261 @@ function rebuildGhost() {
 buildHotbar();
 rebuildGhost();
 
-// --- Pointer Lock & Menu ---
+// --- Shared Gameplay Actions (used by both PC Keyboard/Mouse & Mobile Touch Buttons) ---
+function setPlayingUI(active) {
+  isLocked = active;
+  overlay.classList.toggle('hidden', active);
+  crosshair.classList.toggle('hidden', !active);
+  topBar.classList.toggle('hidden', !active);
+  quickActions.classList.toggle('hidden', !active || isTouchDevice);
+  hotbarEl.classList.toggle('hidden', !active);
+  if (isTouchDevice) {
+    mobileTopBtns.classList.toggle('hidden', !active);
+    mobileJoystick.classList.toggle('hidden', !active);
+    mobileActions.classList.toggle('hidden', !active);
+  }
+  if (!active) {
+    contextHint.classList.add('hidden');
+    joyX = 0;
+    joyY = 0;
+    if (joystickKnob) joystickKnob.style.transform = 'translate(0px, 0px)';
+  }
+}
+
 function enterGame() {
   sound.init();
   if (!music.isPlaying && !music.getCurrentTrack().isOff) {
     music.play();
   }
-  renderer.domElement.requestPointerLock();
+  if (isTouchDevice) {
+    setPlayingUI(true);
+  } else if (renderer.domElement.requestPointerLock) {
+    renderer.domElement.requestPointerLock();
+  } else {
+    setPlayingUI(true);
+  }
 }
 
 btnPlay.addEventListener('click', enterGame);
 
 document.addEventListener('pointerlockchange', () => {
-  isLocked = document.pointerLockElement === renderer.domElement;
-  overlay.classList.toggle('hidden', isLocked);
-  crosshair.classList.toggle('hidden', !isLocked);
-  topBar.classList.toggle('hidden', !isLocked);
-  quickActions.classList.toggle('hidden', !isLocked);
-  hotbarEl.classList.toggle('hidden', !isLocked);
-  if (!isLocked) {
-    contextHint.classList.add('hidden');
+  if (!isTouchDevice) {
+    setPlayingUI(document.pointerLockElement === renderer.domElement);
   }
 });
+
+function handlePrimaryPlaceOrLoad() {
+  const spec = FIREWORK_CATALOG[selectedSlot];
+  if (spec.isShell) {
+    if (hoveredFirework && hoveredFirework.typeId === 'mortarTube') {
+      if (hoveredFirework.state === 'empty') {
+        fireworks.loadShellIntoMortar(hoveredFirework, spec.id);
+        showToast(`💣 Đã bỏ ${spec.name} vào Ống Cối! Bấm Châm ngòi để bắn!`);
+      } else {
+        showToast('Ống Cối này đã có pháo rồi! Hãy châm ngòi bắn trước.');
+      }
+    } else {
+      showToast('Hãy đặt Ống Cối (ô 1) rồi chỉ vào Ống Cối để bỏ quả pháo vào!');
+    }
+  } else if (spec.isTool && spec.id === 'fuse') {
+    if (hoveredFirework) {
+      if (!fuseStartItem) {
+        fuseStartItem = hoveredFirework;
+        showToast(`〰️ Đã chọn đầu dây (${hoveredFirework.spec.name}). Chọn quả thứ 2 để nối!`);
+      } else if (fuseStartItem !== hoveredFirework) {
+        fireworks.connectFuse(fuseStartItem, hoveredFirework);
+        showToast('〰️ Đã nối dây cháy chậm thành công!');
+        fuseStartItem = hoveredFirework;
+      }
+    } else {
+      fuseStartItem = null;
+      showToast('Hãy chỉ vào một quả pháo trên sân để nối dây cháy chậm.');
+    }
+  } else if (lastGroundHit) {
+    fireworks.placeFirework(spec.id, lastGroundHit);
+  }
+}
+
+function handleInteractOrIgnite() {
+  if (isSitting) {
+    isSitting = false;
+    playerPos.x = 3.1;
+    playerPos.y = 1.72;
+    showToast('🧍 Đã đứng dậy khỏi ghế đá');
+  } else if (hoveredBench) {
+    isSitting = true;
+    danceMode = 0;
+    sitTargetPos = hoveredBench.seatPos.clone().add(new THREE.Vector3(0, 0, 0.35));
+    playerPos.copy(sitTargetPos);
+    yaw = hoveredBench.lookYaw;
+    pitch = 0.14;
+    showToast('🪑 Tài đang ngồi ghế đá ngắm pháo hoa!');
+  } else {
+    tryIgniteHovered();
+  }
+}
+
+function handleToggleCamera() {
+  isThirdPerson = !isThirdPerson;
+  taiAvatar.group.visible = isThirdPerson;
+  lighterGroup.visible = !isThirdPerson;
+  showToast(isThirdPerson ? '🎥 Góc nhìn thứ 3 (Nhân vật: Tài)' : '👁️ Góc nhìn thứ 1');
+}
+
+function handleCycleDance() {
+  if (isSitting) {
+    isSitting = false;
+    playerPos.x = 3.1;
+    playerPos.y = 1.72;
+  }
+  danceMode = (danceMode + 1) % DANCE_NAMES.length;
+  showToast(danceMode === 0 ? '🧍 Đã dừng nhảy' : `${DANCE_NAMES[danceMode]}`);
+  if (danceMode > 0) village.cheerAt(playerPos);
+}
+
+function handleJump() {
+  if (isSitting) {
+    isSitting = false;
+    playerPos.x = 3.1;
+    playerPos.y = 1.72;
+  } else if (isGrounded) {
+    playerVel.y = 6.2;
+    isGrounded = false;
+  }
+}
+
+// --- Mobile Touch Controls Wiring ---
+let joyTouchId = null;
+let lookTouchId = null;
+let lastLookX = 0;
+let lastLookY = 0;
+
+if (joystickBase) {
+  const updateJoystick = (clientX, clientY) => {
+    const rect = joystickBase.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.38;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyX = dx / maxR;
+    joyY = -dy / maxR; // Up = +1 forward
+  };
+
+  joystickBase.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const t = e.changedTouches[0];
+    joyTouchId = t.identifier;
+    updateJoystick(t.clientX, t.clientY);
+  }, { passive: false });
+
+  joystickBase.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
+    }
+  }, { passive: false });
+
+  const resetJoy = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        joyTouchId = null;
+        joyX = 0;
+        joyY = 0;
+        joystickKnob.style.transform = 'translate(0px, 0px)';
+      }
+    }
+  };
+  joystickBase.addEventListener('touchend', resetJoy);
+  joystickBase.addEventListener('touchcancel', resetJoy);
+}
+
+// Touch-Drag Camera Look on 3D Canvas
+renderer.domElement.addEventListener('touchstart', (e) => {
+  if (!isLocked) return;
+  for (const t of e.changedTouches) {
+    if (lookTouchId === null && t.identifier !== joyTouchId) {
+      lookTouchId = t.identifier;
+      lastLookX = t.clientX;
+      lastLookY = t.clientY;
+    }
+  }
+}, { passive: true });
+
+renderer.domElement.addEventListener('touchmove', (e) => {
+  if (!isLocked || lookTouchId === null) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      const dx = t.clientX - lastLookX;
+      const dy = t.clientY - lastLookY;
+      lastLookX = t.clientX;
+      lastLookY = t.clientY;
+      const sens = 0.0052;
+      yaw -= dx * sens;
+      pitch -= dy * sens;
+      pitch = Math.max(-Math.PI * 0.47, Math.min(Math.PI * 0.47, pitch));
+    }
+  }
+}, { passive: true });
+
+const endLook = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) lookTouchId = null;
+  }
+};
+renderer.domElement.addEventListener('touchend', endLook);
+renderer.domElement.addEventListener('touchcancel', endLook);
+
+// Mobile Action Buttons
+const bindMobileBtn = (id, fn) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    fn();
+  }, { passive: false });
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!isTouchDevice) fn();
+  });
+};
+
+bindMobileBtn('m-btn-place', handlePrimaryPlaceOrLoad);
+bindMobileBtn('m-btn-ignite', handleInteractOrIgnite);
+bindMobileBtn('m-btn-jump', handleJump);
+bindMobileBtn('m-btn-cam', handleToggleCamera);
+bindMobileBtn('m-btn-dance', handleCycleDance);
+bindMobileBtn('m-btn-preset', () => {
+  const cnt = fireworks.spawnPresetShow();
+  showToast(`🎆 Đã xếp giàn pháo Giao Thừa (${cnt} quả nối dây)!`);
+});
+bindMobileBtn('m-btn-all', () => {
+  const cnt = fireworks.igniteAll();
+  if (cnt > 0) {
+    igniteAnimTimer = 0.35;
+    showToast(`🔥 Đã châm lửa đồng loạt ${cnt} quả pháo!`);
+  } else {
+    showToast('Chưa có pháo mới trên sân! Đặt pháo hoặc bấm Giàn.');
+  }
+});
+bindMobileBtn('m-btn-clear', () => {
+  fireworks.clearSpentAndIdle(false);
+  showToast('🧹 Đã dọn các vỏ pháo đã bắn');
+});
+bindMobileBtn('m-btn-music', () => {
+  const t = music.nextTrack();
+  showToast(`🎵 Nhạc nền: ${t.title}`);
+});
+bindMobileBtn('m-btn-menu', () => setPlayingUI(false));
 
 // Mouse Look
 document.addEventListener('mousemove', (e) => {
@@ -385,39 +635,11 @@ window.addEventListener('keydown', (e) => {
       selectSlot(n - 1);
     }
   } else if (e.code === 'KeyE') {
-    if (isSitting) {
-      isSitting = false;
-      playerPos.x = 3.1; // Step safely onto the concrete road
-      playerPos.y = 1.72;
-      showToast('🧍 Đã đứng dậy khỏi ghế đá');
-    } else if (hoveredBench) {
-      isSitting = true;
-      danceMode = 0;
-      // Sit right beside Bà Bé / Ông Khương on the bench!
-      sitTargetPos = hoveredBench.seatPos.clone().add(new THREE.Vector3(0, 0, 0.35));
-      playerPos.copy(sitTargetPos);
-      yaw = hoveredBench.lookYaw;
-      pitch = 0.14;
-      showToast('🪑 Tài đang ngồi ghế đá ngắm pháo hoa — Bấm Q xem góc nhìn thứ 3, Space/E để đứng dậy!');
-    } else {
-      tryIgniteHovered();
-    }
+    handleInteractOrIgnite();
   } else if (e.code === 'KeyQ') {
-    isThirdPerson = !isThirdPerson;
-    taiAvatar.group.visible = isThirdPerson;
-    lighterGroup.visible = !isThirdPerson;
-    showToast(isThirdPerson ? '🎥 Góc nhìn thứ 3 (Nhân vật: Tài)' : '👁️ Góc nhìn thứ 1');
+    handleToggleCamera();
   } else if (e.code === 'KeyV') {
-    if (isSitting) {
-      isSitting = false;
-      playerPos.x = 3.1;
-      playerPos.y = 1.72;
-    }
-    danceMode = (danceMode + 1) % DANCE_NAMES.length;
-    showToast(danceMode === 0 ? '🧍 Đã dừng nhảy' : `${DANCE_NAMES[danceMode]} (Bấm V đổi điệu)`);
-    if (danceMode > 0) {
-      village.cheerAt(playerPos); // Nearby NPCs dance along with you!
-    }
+    handleCycleDance();
   } else if (e.code === 'KeyG') {
     const cnt = fireworks.igniteAll();
     if (cnt > 0) {
@@ -455,39 +677,11 @@ window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
 });
 
-// Mouse Clicks (Left = Place / Load Shell / Connect Fuse, Right = Ignite)
+// Mouse Clicks (Desktop only — Mobile uses dedicated touch buttons)
 window.addEventListener('mousedown', (e) => {
-  if (!isLocked) return;
+  if (!isLocked || isTouchDevice) return;
   if (e.button === 0) {
-    const spec = FIREWORK_CATALOG[selectedSlot];
-    if (spec.isShell) {
-      if (hoveredFirework && hoveredFirework.typeId === 'mortarTube') {
-        if (hoveredFirework.state === 'empty') {
-          fireworks.loadShellIntoMortar(hoveredFirework, spec.id);
-          showToast(`💣 Đã bỏ ${spec.name} vào Ống Cối! Bấm E hoặc Chuột phải để châm ngòi!`);
-        } else {
-          showToast('Ống Cối này đã có pháo rồi! Hãy châm ngòi (E / Chuột phải) bắn trước.');
-        }
-      } else {
-        showToast('Hãy đặt Ống Cối (phím 1) xuống sân rồi chỉ vào Ống Cối để bỏ quả pháo vào!');
-      }
-    } else if (spec.isTool && spec.id === 'fuse') {
-      if (hoveredFirework) {
-        if (!fuseStartItem) {
-          fuseStartItem = hoveredFirework;
-          showToast(`〰️ Đã chọn điểm đầu (${hoveredFirework.spec.name}). Bấm vào quả pháo thứ 2 để nối dây!`);
-        } else if (fuseStartItem !== hoveredFirework) {
-          fireworks.connectFuse(fuseStartItem, hoveredFirework);
-          showToast('〰️ Đã nối dây cháy chậm thành công!');
-          fuseStartItem = hoveredFirework;
-        }
-      } else {
-        fuseStartItem = null;
-        showToast('Hãy chỉ vào một quả pháo trên sân để nối dây cháy chậm.');
-      }
-    } else if (lastGroundHit) {
-      fireworks.placeFirework(spec.id, lastGroundHit);
-    }
+    handlePrimaryPlaceOrLoad();
   } else if (e.button === 2) {
     tryIgniteHovered();
   }
@@ -640,9 +834,11 @@ function animate() {
   const simDt = slowMo ? rawDt * 0.35 : rawDt;
   const elapsed = clock.elapsedTime;
 
-  // Player Movement (or Sitting on Bench)
+  // Player Movement (PC Keyboard + Mobile Virtual Joystick)
+  const joyActive = Math.hypot(joyX, joyY) > 0.12;
   if (isLocked) {
-    const wantsMove = keys['KeyW'] || keys['ArrowUp'] || keys['KeyS'] || keys['ArrowDown'] ||
+    const wantsMove = joyActive ||
+                      keys['KeyW'] || keys['ArrowUp'] || keys['KeyS'] || keys['ArrowDown'] ||
                       keys['KeyA'] || keys['ArrowLeft'] || keys['KeyD'] || keys['ArrowRight'];
 
     if (isSitting) {
@@ -663,9 +859,15 @@ function animate() {
       if (keys['KeyD'] || keys['ArrowRight']) moveDir.add(right);
       if (keys['KeyA'] || keys['ArrowLeft']) moveDir.sub(right);
 
-      const speed = keys['ShiftLeft'] || keys['ShiftRight'] ? 10.5 : 5.8;
-      if (moveDir.lengthSq() > 0) {
-        moveDir.normalize();
+      if (joyActive) {
+        moveDir.addScaledVector(forward, joyY);
+        moveDir.addScaledVector(right, joyX);
+      }
+
+      const joySprint = Math.hypot(joyX, joyY) > 0.85;
+      const speed = keys['ShiftLeft'] || keys['ShiftRight'] || joySprint ? 10.0 : 5.8;
+      if (moveDir.lengthSq() > 0.001) {
+        if (moveDir.length() > 1) moveDir.normalize();
         playerPos.addScaledVector(moveDir, speed * rawDt);
         walkBob += rawDt * (speed > 7 ? 13 : 9);
       }
@@ -688,9 +890,8 @@ function animate() {
   }
 
   // Apply Camera Pose + Head Bob + Dance Emote + Explosion Shake
-  const bobOffset = !isSitting && isGrounded && (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD'])
-    ? Math.sin(walkBob) * 0.045
-    : 0;
+  const isMovingNow = !isSitting && isGrounded && (joyActive || keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD']);
+  const bobOffset = isMovingNow ? Math.sin(walkBob) * 0.045 : 0;
 
   let danceY = 0;
   let danceRoll = 0;
@@ -723,7 +924,7 @@ function animate() {
   camera.rotation.z = THREE.MathUtils.lerp(camera.rotation.z, isThirdPerson ? 0 : danceRoll, rawDt * 12);
 
   // Update Tài's 3D Avatar Pose (walking, sitting on bench, or dancing!)
-  const isMoving = !isSitting && isGrounded && (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD']);
+  const isMoving = isMovingNow;
   taiAvatar.group.position.set(
     playerPos.x + (isThirdPerson ? danceX : 0),
     isSitting ? -0.32 : playerPos.y - 1.72 + (isThirdPerson ? danceY : 0),
