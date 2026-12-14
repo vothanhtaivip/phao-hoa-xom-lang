@@ -265,11 +265,14 @@ export function createFireworkMesh(typeId, isGhost = false) {
 }
 
 export class FireworkSystem {
-  constructor(scene, sound, village, onCameraShake) {
+  constructor(scene, sound, village, onCameraShake, isMobile = false) {
     this.scene = scene;
     this.sound = sound;
     this.village = village;
     this.onCameraShake = onCameraShake;
+    this.isMobile = isMobile;
+    this.qScale = isMobile ? 0.52 : 1.0; // Balanced visual density for silky-smooth mobile FPS
+    this.sizeBoost = isMobile ? 1.18 : 1.0;
 
     this.placedItems = [];
     this.shells = [];
@@ -279,9 +282,9 @@ export class FireworkSystem {
     this.megaCycle = 0;
     this.smallCycle = 0;
 
-    this._initParticles(38000);
-    this._initSmoke(3600);
-    this._initLightPool(14);
+    this._initParticles(isMobile ? 12000 : 38000);
+    this._initSmoke(isMobile ? 950 : 3600);
+    this._initLightPool(isMobile ? 5 : 14);
   }
 
   _initParticles(maxCount) {
@@ -491,7 +494,7 @@ export class FireworkSystem {
       this.pHasShift[idx] = 0;
     }
 
-    this.pSize[idx] = size;
+    this.pSize[idx] = size * this.sizeBoost;
     this.pAlpha[idx] = 1.0;
     this.pLife[idx] = life;
     this.pMaxLife[idx] = life;
@@ -709,29 +712,31 @@ export class FireworkSystem {
     this._flashLight(origin.clone().add(new THREE.Vector3(0, 3.2, 0)), orbColor, 48, 0.35, 36);
 
     // 1. Dense vertical smoke column illuminated from inside in green/pink/warm white (just like the photo!)
-    for (let s = 0; s < 5; s++) {
+    const smokeN = this.isMobile ? 3 : 5;
+    for (let s = 0; s < smokeN; s++) {
       const tint = s % 2 === 0 ? orbColor : 0xdbeafe;
       this._spawnSmoke(
         origin.x + (Math.random() - 0.5) * 0.45,
         origin.y + 0.4 + s * 0.65,
         origin.z + (Math.random() - 0.5) * 0.45,
         (Math.random() - 0.5) * 0.9,
-        4.2 + Math.random() * 4.5,
+        3.6 + Math.random() * 3.8,
         (Math.random() - 0.5) * 0.9,
         2.1 + Math.random() * 1.4,
-        2.6,
-        3.2 + Math.random() * 1.6,
+        2.4,
+        3.0 + Math.random() * 1.4,
         0.28,
         tint
       );
     }
 
-    // 2. Tight upward fan of 14 crisp thin golden/colored needle-streaks shooting 10-17m high!
-    for (let i = 0; i < 14; i++) {
-      const spreadAngle = (Math.random() - 0.5) * 0.42;
-      const spreadAngleZ = (Math.random() - 0.5) * 0.42;
-      const spd = 12.5 + Math.random() * 8.5;
-      const col = i < 3 ? orbColor : i < 6 ? orbColor2 : 0xffe49e;
+    // 2. Tight upward fan of crisp thin golden/colored needle-streaks shooting 10-16m high!
+    const streakN = Math.round(14 * this.qScale);
+    for (let i = 0; i < streakN; i++) {
+      const spreadAngle = (Math.random() - 0.5) * 0.4;
+      const spreadAngleZ = (Math.random() - 0.5) * 0.4;
+      const spd = 10.5 + Math.random() * 7.2;
+      const col = i < 2 ? orbColor : i < 4 ? orbColor2 : 0xffe49e;
       this._spawnParticle(
         origin.x + (Math.random() - 0.5) * 0.14,
         origin.y + 0.1,
@@ -740,12 +745,12 @@ export class FireworkSystem {
         Math.cos(spreadAngle) * spd,
         Math.sin(spreadAngleZ) * spd,
         col,
-        i < 3 ? 2.1 : 1.05, // Bright glowing colored orbs at tips + fine spark streaks!
-        0.95 + Math.random() * 0.65,
+        i < 2 ? 2.1 : 1.05,
+        1.1 + Math.random() * 0.65,
         0.968,
-        -8.6,
-        1, // Nhấp nháy twinkling!
-        2, // Continuous thin needle streak!
+        -7.2,
+        1,
+        2,
         0xffffff
       );
     }
@@ -838,7 +843,7 @@ export class FireworkSystem {
       if (shake > 0.01) this.onCameraShake(shake);
     }
 
-    const smokeCount = shell.explosionSound === 'mega' ? 14 : 7;
+    const smokeCount = Math.max(3, Math.round((shell.explosionSound === 'mega' ? 12 : 6) * this.qScale));
     for (let s = 0; s < smokeCount; s++) {
       const dir = this._randomSphereDir();
       this._spawnSmoke(
@@ -857,7 +862,8 @@ export class FireworkSystem {
     }
 
     // Burst glow halo
-    for (let i = 0; i < 8; i++) {
+    const q = this.qScale;
+    for (let i = 0; i < Math.max(3, Math.round(8 * q)); i++) {
       this._spawnParticle(
         pos.x, pos.y, pos.z,
         (Math.random() - 0.5) * 2.5, (Math.random() - 0.5) * 2.5, (Math.random() - 0.5) * 2.5,
@@ -867,7 +873,7 @@ export class FireworkSystem {
     this._spawnParticle(pos.x, pos.y, pos.z, 0, 0, 0, 0xffffff, 6.0 * shell.size, 0.16, 0.9, 0);
 
     if (shell.burstType === 'kamuroMega') {
-      for (let i = 0; i < 280; i++) {
+      for (let i = 0; i < Math.round(260 * q); i++) {
         const dir = this._randomSphereDir();
         const spd = (20 + Math.random() * 14) * shell.size;
         this._spawnParticle(
@@ -875,7 +881,7 @@ export class FireworkSystem {
           0xffd56b, 1.75, 3.2 + Math.random() * 1.2, 0.955, -5.8, 1, 2, 0xff9421
         );
       }
-      for (let i = 0; i < 130; i++) {
+      for (let i = 0; i < Math.round(120 * q); i++) {
         const dir = this._randomSphereDir();
         const spd = (9.5 + Math.random() * 3.5) * shell.size;
         this._spawnParticle(
@@ -887,7 +893,7 @@ export class FireworkSystem {
         setTimeout(() => this.sound.playCrackle(dist * 0.65, 0.44, true), 520 + k * 75 + Math.random() * 50);
       }
     } else if (shell.burstType === 'doubleChrysMega') {
-      for (let i = 0; i < 260; i++) {
+      for (let i = 0; i < Math.round(240 * q); i++) {
         const dir = this._randomSphereDir();
         const spd = (19 + Math.random() * 9) * shell.size;
         this._spawnParticle(
@@ -895,7 +901,7 @@ export class FireworkSystem {
           c1, 1.8, 2.5 + Math.random() * 0.8, 0.96, -4.5, 1, 2, c2
         );
       }
-      for (let i = 0; i < 110; i++) {
+      for (let i = 0; i < Math.round(100 * q); i++) {
         const dir = this._randomSphereDir();
         const spd = (8 + Math.random() * 3) * shell.size;
         this._spawnParticle(
@@ -903,7 +909,7 @@ export class FireworkSystem {
           0xffe66d, 1.55, 1.8 + Math.random() * 0.4, 0.96, -3.5, 1, 1
         );
       }
-      for (let c = 0; c < 18; c++) {
+      for (let c = 0; c < Math.round(16 * q); c++) {
         const dir = this._randomSphereDir();
         this.crossettes.push({
           pos: pos.clone(),
@@ -915,7 +921,7 @@ export class FireworkSystem {
         });
       }
     } else if (shell.burstType === 'brocadeHeartMega') {
-      for (let i = 0; i < 260; i++) {
+      for (let i = 0; i < Math.round(240 * q); i++) {
         const dir = this._randomSphereDir();
         const spd = (18 + Math.random() * 14) * shell.size;
         this._spawnParticle(
@@ -923,8 +929,9 @@ export class FireworkSystem {
           0xffc947, 1.7, 2.9 + Math.random() * 0.9, 0.958, -5.5, 1, 2, 0xfff3c4
         );
       }
-      for (let i = 0; i < 100; i++) {
-        const t = (i / 100) * Math.PI * 2;
+      const hCount = Math.round(90 * q);
+      for (let i = 0; i < hCount; i++) {
+        const t = (i / hCount) * Math.PI * 2;
         const hx = 16 * Math.pow(Math.sin(t), 3);
         const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
         this._spawnParticle(
@@ -936,7 +943,7 @@ export class FireworkSystem {
         setTimeout(() => this.sound.playCrackle(dist * 0.7, 0.38, true), 450 + k * 85);
       }
     } else if (shell.burstType === 'crossette') {
-      for (let c = 0; c < 20; c++) {
+      for (let c = 0; c < Math.round(18 * q); c++) {
         const dir = this._randomSphereDir();
         this.crossettes.push({
           pos: pos.clone(),
@@ -948,7 +955,7 @@ export class FireworkSystem {
         });
       }
     } else if (shell.burstType === 'brocade' || shell.burstType === 'willow') {
-      const count = Math.floor(175 * shell.size);
+      const count = Math.floor(160 * shell.size * q);
       for (let i = 0; i < count; i++) {
         const dir = this._randomSphereDir();
         const spd = (11 + Math.random() * 13) * shell.size;
@@ -958,7 +965,7 @@ export class FireworkSystem {
         );
       }
     } else if (shell.burstType === 'doublePistil') {
-      const outer = Math.floor(165 * shell.size);
+      const outer = Math.floor(155 * shell.size * q);
       for (let i = 0; i < outer; i++) {
         const dir = this._randomSphereDir();
         const spd = (14 + Math.random() * 7) * shell.size;
@@ -967,7 +974,7 @@ export class FireworkSystem {
           c1, 1.55 * shell.size, 1.9 + Math.random() * 0.55, 0.96, -4.6, 1, 2, c2
         );
       }
-      for (let i = 0; i < 75; i++) {
+      for (let i = 0; i < Math.round(70 * q); i++) {
         const dir = this._randomSphereDir();
         const spd = (6 + Math.random() * 3) * shell.size;
         this._spawnParticle(
@@ -976,7 +983,7 @@ export class FireworkSystem {
         );
       }
     } else if (shell.burstType === 'ring') {
-      const ringCount = 96;
+      const ringCount = Math.round(88 * q);
       const euler = new THREE.Euler((Math.random() - 0.5) * 1.1, 0, (Math.random() - 0.5) * 1.1);
       for (let i = 0; i < ringCount; i++) {
         const a = (i / ringCount) * Math.PI * 2;
@@ -987,7 +994,7 @@ export class FireworkSystem {
           c1, 1.6, 1.65 + Math.random() * 0.35, 0.962, -4.2, 1, 2, c2
         );
       }
-      for (let i = 0; i < 65; i++) {
+      for (let i = 0; i < Math.round(60 * q); i++) {
         const dir = this._randomSphereDir();
         const spd = (5.5 + Math.random() * 4.5) * shell.size;
         this._spawnParticle(
@@ -996,18 +1003,18 @@ export class FireworkSystem {
         );
       }
     } else if (shell.burstType === 'cracklePalm') {
-      const arms = 14;
+      const arms = this.isMobile ? 10 : 14;
       for (let a = 0; a < arms; a++) {
         const dir = this._randomSphereDir();
-        for (let k = 0; k < 9; k++) {
+        for (let k = 0; k < 8; k++) {
           const spd = (7.5 + k * 1.7) * shell.size;
           this._spawnParticle(
             pos.x, pos.y, pos.z,
             dir.x * spd + (Math.random() - 0.5) * 1.1,
             dir.y * spd + (Math.random() - 0.5) * 1.1,
             dir.z * spd + (Math.random() - 0.5) * 1.1,
-            k > 6 ? 0xffffff : c1,
-            k > 6 ? 1.5 : 1.2,
+            k > 5 ? 0xffffff : c1,
+            k > 5 ? 1.5 : 1.2,
             1.4 + Math.random() * 0.45,
             0.96, -5.4, 1, 1
           );
@@ -1017,7 +1024,7 @@ export class FireworkSystem {
         setTimeout(() => this.sound.playCrackle(dist * 0.7, 0.36, true), 280 + c * 75 + Math.random() * 50);
       }
     } else {
-      const count = Math.floor(155 * shell.size);
+      const count = Math.floor(145 * shell.size * q);
       for (let i = 0; i < count; i++) {
         const dir = this._randomSphereDir();
         const spd = (12 + Math.random() * 10) * shell.size;
@@ -1110,16 +1117,16 @@ export class FireworkSystem {
       this._launchShell(
         origin.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.8, 0.5, (Math.random() - 0.5) * 1.8)),
         {
-          speed: 31 + Math.random() * 6,
-          fuse: 1.3 + Math.random() * 0.3,
-          spread: 4.5,
+          speed: 24 + Math.random() * 4,
+          fuse: 1.75 + Math.random() * 0.3,
+          spread: 4.0,
           burstType: types[Math.floor(Math.random() * types.length)],
           soundType: 'cake',
           explosionSound: 'medium',
           palette: pickPalette(),
-          size: 1.1 + Math.random() * 0.25,
-          muzzleSmoke: 4,
-          muzzleSparks: 12,
+          size: 1.1 + Math.random() * 0.2,
+          muzzleSmoke: this.isMobile ? 2 : 4,
+          muzzleSparks: this.isMobile ? 6 : 12,
         },
         playerPos
       );
@@ -1182,8 +1189,8 @@ export class FireworkSystem {
               this._launchShell(
                 muzzle,
                 {
-                  speed: 44,
-                  fuse: 1.85,
+                  speed: 33,
+                  fuse: 2.35,
                   spread: 1.4,
                   burstType: megaTypes[this.megaCycle++ % megaTypes.length],
                   soundType: 'mortarMega',
@@ -1191,8 +1198,8 @@ export class FireworkSystem {
                   palette: pickPalette(),
                   size: 1.8,
                   muzzleLight: 72,
-                  muzzleSparks: 40,
-                  muzzleSmoke: 12,
+                  muzzleSparks: 32,
+                  muzzleSmoke: 10,
                   tailColor: 0xffe484,
                 },
                 playerPos
@@ -1202,14 +1209,14 @@ export class FireworkSystem {
               this._launchShell(
                 muzzle,
                 {
-                  speed: 34 + Math.random() * 4,
-                  fuse: 1.4 + Math.random() * 0.2,
+                  speed: 26 + Math.random() * 3,
+                  fuse: 1.85 + Math.random() * 0.2,
                   burstType: smallTypes[this.smallCycle++ % smallTypes.length],
                   soundType: 'mortarSmall',
                   explosionSound: 'medium',
                   palette: pickPalette(),
                   size: 1.25,
-                  muzzleSmoke: 7,
+                  muzzleSmoke: 6,
                 },
                 playerPos
               );
@@ -1224,16 +1231,16 @@ export class FireworkSystem {
             this._launchShell(
               item.position.clone().add(new THREE.Vector3(0, 0.9, 0)),
               {
-                speed: 42 + Math.random() * 4,
-                fuse: 1.18 + Math.random() * 0.2,
-                spread: 7.0,
+                speed: 32 + Math.random() * 4,
+                fuse: 1.6 + Math.random() * 0.25,
+                spread: 6.0,
                 burstType: Math.random() > 0.45 ? 'ring' : 'brocade',
                 soundType: 'rocket',
                 explosionSound: 'medium',
                 palette: pickPalette(),
                 size: 1.1,
                 isRocket: true,
-                muzzleSmoke: 5,
+                muzzleSmoke: 4,
               },
               playerPos
             );
@@ -1244,7 +1251,7 @@ export class FireworkSystem {
           }
         }
       } else if (item.state === 'active') {
-        // --- Z121 BQP (25 Ống Phun Viên - Đúng như ảnh thật!) ---
+        // --- Z121 BQP (25 Ống Phun Viên — nhịp bắn chậm rãi thưởng thức từng chùm sáng!) ---
         if (item.typeId === 'cake25') {
           item.shotCooldown -= dt;
           if (item.shotCooldown <= 0 && item.shotsFired < item.totalShots) {
@@ -1255,35 +1262,33 @@ export class FireworkSystem {
               this._fireZ121PlumeTube(tube.pos, playerPos);
               item.shotsFired++;
             }
-            item.shotCooldown = remaining <= 5 ? 0.16 : 0.28;
+            item.shotCooldown = remaining <= 5 ? 0.42 : 0.64;
             if (item.shotsFired >= item.totalShots) item.state = 'spent';
           }
         } else if (item.typeId === 'cake49' || item.typeId === 'cake100') {
-          // --- Pháo Giàn Trung Quốc 49q & 100q (Như nhiều cối nhỏ gộp lại: đa màu sắc, đa form, bắn lên trời NỔ cực đã!) ---
+          // --- Pháo Giàn Trung Quốc 49q & 100q (Nhịp bắn chậm rãi chuẩn thực tế, bay vút êm ái lên trời rồi nổ!) ---
           item.shotCooldown -= dt;
           if (item.shotCooldown <= 0 && item.shotsFired < item.totalShots) {
             const remaining = item.totalShots - item.shotsFired;
             let salvo = 1;
-            let nextDelay = 0.2;
+            let nextDelay = 0.56;
 
             if (item.typeId === 'cake49') {
-              if (remaining <= 7) salvo = remaining;
-              else if (item.shotsFired >= 28) { salvo = Math.min(2, remaining - 7); nextDelay = 0.24; }
-              else { salvo = 1; nextDelay = 0.2; }
+              if (remaining <= 5) salvo = remaining;
+              else if (item.shotsFired >= 30) { salvo = Math.min(2, remaining - 5); nextDelay = 0.55; }
+              else { salvo = 1; nextDelay = 0.56; }
             } else {
-              if (remaining <= 10) salvo = remaining;
-              else if (item.shotsFired >= 70) { salvo = Math.min(5, remaining - 10); nextDelay = 0.36; }
-              else if (item.shotsFired >= 40) { salvo = Math.min(2, remaining - 10); nextDelay = 0.2; }
-              else { salvo = 1; nextDelay = 0.15; }
+              if (remaining <= 8) salvo = remaining;
+              else if (item.shotsFired >= 72) { salvo = Math.min(3, remaining - 8); nextDelay = 0.62; }
+              else if (item.shotsFired >= 42) { salvo = Math.min(2, remaining - 8); nextDelay = 0.52; }
+              else { salvo = 1; nextDelay = 0.46; }
             }
 
-            const isFinale = remaining <= (item.spec.grid || 7);
-            // Rich variety of bundled mini-mortar forms inside a single Chinese cake!
+            const isFinale = remaining <= (item.typeId === 'cake100' ? 8 : 5);
             const burstPool = ['doublePistil', 'chrysanthemum', 'ring', 'cracklePalm', 'brocade', 'crossette'];
 
             for (let b = 0; b < salvo; b++) {
               const tube = this._getCakeTubePos(item, item.shotsFired);
-              // Every shot gets a distinct vibrant palette & cycles through rich mortar forms!
               const formIdx = Math.floor(item.shotsFired / 3) % burstPool.length;
               const bType = isFinale
                 ? (b % 2 === 0 ? 'brocade' : 'doublePistil')
@@ -1292,17 +1297,17 @@ export class FireworkSystem {
               this._launchShell(
                 tube.pos,
                 {
-                  speed: (isFinale ? 35 : 30) + Math.random() * 5,
-                  fuse: (isFinale ? 1.42 : 1.22) + Math.random() * 0.24,
-                  fanX: tube.fanRatio * 10.5,
-                  spread: 3.4,
+                  speed: (isFinale ? 27 : 23.5) + Math.random() * 3.5,
+                  fuse: (isFinale ? 1.95 : 1.72) + Math.random() * 0.25,
+                  fanX: tube.fanRatio * 8.5,
+                  spread: 2.8,
                   burstType: bType,
                   soundType: 'cake',
                   explosionSound: isFinale ? 'medium' : (item.shotsFired % 2 === 0 ? 'medium' : 'small'),
                   palette: pickPalette(),
-                  size: isFinale ? 1.32 : 1.08, // Full bundled mini-mortar size!
-                  muzzleSmoke: 4,
-                  muzzleSparks: 12,
+                  size: isFinale ? 1.3 : 1.08,
+                  muzzleSmoke: this.isMobile ? 2 : 4,
+                  muzzleSparks: this.isMobile ? 6 : 12,
                 },
                 playerPos
               );
@@ -1342,18 +1347,18 @@ export class FireworkSystem {
       }
     }
 
-    // 3. Flying aerial shells
+    // 3. Flying aerial shells (smoother, slightly slower majestic ascent!)
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const s = this.shells[i];
       s.timer -= dt;
-      s.vel.y -= 9.2 * dt;
+      s.vel.y -= 6.2 * dt;
       if (s.isRocket) {
-        s.vel.x += (Math.random() - 0.5) * 18 * dt;
-        s.vel.z += (Math.random() - 0.5) * 18 * dt;
+        s.vel.x += (Math.random() - 0.5) * 14 * dt;
+        s.vel.z += (Math.random() - 0.5) * 14 * dt;
       }
       s.pos.addScaledVector(s.vel, dt);
 
-      const tailCount = s.isRocket ? 5 : 4;
+      const tailCount = this.isMobile ? 2 : (s.isRocket ? 5 : 4);
       for (let t = 0; t < tailCount; t++) {
         this._spawnParticle(
           s.pos.x + (Math.random() - 0.5) * 0.16,
@@ -1453,7 +1458,8 @@ export class FireworkSystem {
       }
       alpha[i] = a;
 
-      if (trail[i] === 2 && ratio > 0.14 && Math.random() < 0.72) {
+      const trailChance = this.isMobile ? 0.38 : 0.72;
+      if (trail[i] === 2 && ratio > 0.14 && Math.random() < trailChance) {
         const hex =
           (Math.floor(col[i3] * 255) << 16) |
           (Math.floor(col[i3 + 1] * 255) << 8) |

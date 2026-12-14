@@ -55,9 +55,12 @@ scene.fog = new THREE.FogExp2(0x070c1e, 0.0115);
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 320);
 camera.rotation.order = 'YXZ';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({
+  antialias: !isTouchDevice,
+  powerPreference: 'high-performance',
+});
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouchDevice ? 1.25 : 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 container.appendChild(renderer.domElement);
@@ -143,7 +146,7 @@ const village = new VillageWorld(scene);
 let cameraShake = 0;
 const fireworks = new FireworkSystem(scene, sound, village, (amount) => {
   cameraShake = Math.min(0.55, Math.max(cameraShake, amount));
-});
+}, isTouchDevice);
 
 // Place a welcoming starter set right on the concrete road in front of your house!
 fireworks.placeFirework('cake25', new THREE.Vector3(-1.8, 0.03, 2.5));
@@ -826,7 +829,7 @@ window.addEventListener('resize', () => {
 // --- Main Game Loop ---
 const clock = new THREE.Clock();
 let walkBob = 0;
-let npcFireworkTimer = 2.8;
+let npcFireworkTimer = 14.0;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1021,11 +1024,11 @@ function animate() {
   village.update(simDt, elapsed);
   fireworks.emitBonfireEmbers(village.bonfireSpot, simDt);
 
-  // Autonomous NPC group at the end of the road launching fireworks!
+  // Autonomous NPC group at the end of the road launches a firework only occasionally!
   npcFireworkTimer -= simDt;
   if (npcFireworkTimer <= 0) {
     fireworks.launchNpcFirework(village.npcFireworkSpot, playerPos);
-    npcFireworkTimer = 2.2 + Math.random() * 2.8;
+    npcFireworkTimer = 18 + Math.random() * 18;
   }
 
   fireworks.update(simDt, playerPos);
