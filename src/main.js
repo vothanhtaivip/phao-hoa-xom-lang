@@ -329,8 +329,9 @@ function buildHotbar() {
   FIREWORK_CATALOG.forEach((item, idx) => {
     const slot = document.createElement('div');
     slot.className = 'hotbar-slot' + (idx === selectedSlot ? ' selected' : '');
+    const keyLabel = idx < 9 ? String(idx + 1) : idx === 9 ? '0' : '-';
     slot.innerHTML = `
-      <span class="slot-num">${idx + 1}</span>
+      <span class="slot-num">${keyLabel}</span>
       <span class="slot-icon">${item.icon}</span>
       <span class="slot-name">${item.name}</span>
     `;
@@ -413,12 +414,19 @@ function handlePrimaryPlaceOrLoad() {
     if (hoveredFirework && hoveredFirework.typeId === 'mortarTube') {
       if (hoveredFirework.state === 'empty') {
         fireworks.loadShellIntoMortar(hoveredFirework, spec.id);
-        showToast(`💣 Đã bỏ ${spec.name} vào Ống Cối! Bấm Châm ngòi để bắn!`);
+        showToast(`💣 Đã bỏ ${spec.name} vào Ống Cối! Lại gần bấm Châm ngòi để bắn!`);
       } else {
         showToast('Ống Cối này đã có pháo rồi! Hãy châm ngòi bắn trước.');
       }
     } else {
       showToast('Hãy đặt Ống Cối (ô 1) rồi chỉ vào Ống Cối để bỏ quả pháo vào!');
+    }
+  } else if (spec.isPresetKit) {
+    if (lastGroundHit) {
+      const { count } = fireworks.spawnPresetShowAt(lastGroundHit, yaw);
+      showToast(`🎆 Đã đặt Giàn Mẫu Giao Thừa (${count} quả nối dây)! Lại gần châm ngòi quả đầu!`);
+    } else {
+      showToast('Hãy nhìn xuống mặt đường để đặt Giàn Mẫu!');
     }
   } else if (spec.isTool && spec.id === 'fuse') {
     if (hoveredFirework) {
@@ -598,8 +606,11 @@ bindMobileBtn('m-btn-jump', handleJump);
 bindMobileBtn('m-btn-cam', handleToggleCamera);
 bindMobileBtn('m-btn-dance', handleCycleDance);
 bindMobileBtn('m-btn-preset', () => {
-  const cnt = fireworks.spawnPresetShow();
-  showToast(`🎆 Đã xếp giàn pháo Giao Thừa (${cnt} quả nối dây)!`);
+  const idx = FIREWORK_CATALOG.findIndex((c) => c.isPresetKit);
+  if (idx >= 0) {
+    selectSlot(idx);
+    showToast('🎆 Đang cầm Giàn Mẫu — Nhìn xuống đường rồi bấm 📦 Đặt để đặt ở bất cứ đâu!');
+  }
 });
 bindMobileBtn('m-btn-all', () => {
   const cnt = fireworks.igniteAll();
@@ -607,12 +618,12 @@ bindMobileBtn('m-btn-all', () => {
     igniteAnimTimer = 0.35;
     showToast(`🔥 Đã châm lửa đồng loạt ${cnt} quả pháo!`);
   } else {
-    showToast('Chưa có pháo mới trên sân! Đặt pháo hoặc bấm Giàn.');
+    showToast('Chưa có pháo mới trên sân! Đặt pháo hoặc chọn Giàn Mẫu.');
   }
 });
 bindMobileBtn('m-btn-clear', () => {
-  fireworks.clearSpentAndIdle(false);
-  showToast('🧹 Đã dọn các vỏ pháo đã bắn');
+  const removed = fireworks.clearSpentAndIdle(false);
+  showToast(removed > 0 ? `🧹 Đã dọn ${removed} vỏ pháo & ống cối trống!` : '🧹 Không có vỏ pháo hay ống cối trống nào để dọn');
 });
 bindMobileBtn('m-btn-music', () => {
   const t = music.nextTrack();
@@ -642,9 +653,13 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code.startsWith('Digit')) {
     const n = parseInt(e.code.replace('Digit', ''), 10);
-    if (n >= 1 && n <= FIREWORK_CATALOG.length) {
+    if (n === 0 && FIREWORK_CATALOG.length >= 10) {
+      selectSlot(9);
+    } else if (n >= 1 && n <= FIREWORK_CATALOG.length) {
       selectSlot(n - 1);
     }
+  } else if (e.code === 'Minus' && FIREWORK_CATALOG.length >= 11) {
+    selectSlot(10);
   } else if (e.code === 'KeyE') {
     handleInteractOrIgnite();
   } else if (e.code === 'KeyQ') {
@@ -657,11 +672,14 @@ window.addEventListener('keydown', (e) => {
       igniteAnimTimer = 0.35;
       showToast(`🔥 Đã châm lửa đồng loạt ${cnt} quả pháo!`);
     } else {
-      showToast('Chưa có pháo mới trên sân! Đặt pháo hoặc bấm P để xếp giàn mẫu.');
+      showToast('Chưa có pháo mới trên sân! Đặt pháo hoặc bấm P để cầm Giàn Mẫu.');
     }
   } else if (e.code === 'KeyP') {
-    const cnt = fireworks.spawnPresetShow();
-    showToast(`🎆 Đã xếp giàn pháo Giao Thừa (${cnt} quả nối dây)! Bấm E vào pháo giữa hoặc bấm G!`);
+    const idx = FIREWORK_CATALOG.findIndex((c) => c.isPresetKit);
+    if (idx >= 0) {
+      selectSlot(idx);
+      showToast('🎆 Đang cầm Giàn Mẫu — Chỉ xuống đất và bấm Chuột trái để đặt tự do!');
+    }
   } else if (e.code === 'KeyN') {
     timeModeIdx = (timeModeIdx + 1) % TIME_MODES.length;
     applyTimeMode();
@@ -670,8 +688,14 @@ window.addEventListener('keydown', (e) => {
     slowMo = !slowMo;
     showToast(slowMo ? '⏱️ Chế độ quay chậm (Slow-Mo) BẬT' : '⏱️ Tốc độ bình thường');
   } else if (e.code === 'KeyC') {
-    fireworks.clearSpentAndIdle(e.shiftKey);
-    showToast(e.shiftKey ? '🧹 Đã dọn sạch toàn bộ pháo trên sân' : '🧹 Đã dọn các vỏ pháo đã bắn');
+    const removed = fireworks.clearSpentAndIdle(e.shiftKey);
+    showToast(
+      e.shiftKey
+        ? '🧹 Đã dọn sạch toàn bộ pháo trên sân'
+        : removed > 0
+          ? `🧹 Đã dọn ${removed} vỏ pháo & ống cối trống!`
+          : '🧹 Không có vỏ pháo hay ống cối trống nào để dọn'
+    );
   } else if (e.code === 'BracketRight') {
     const t = music.nextTrack();
     showToast(`🎵 Nhạc nền: ${t.title}`);
@@ -700,11 +724,17 @@ window.addEventListener('mousedown', (e) => {
 
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
+const IGNITE_MAX_DIST = 3.2;
+
+function getHorizontalDist(a, b) {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
 function tryIgniteHovered() {
   let target = hoveredFirework;
-  // Also allow lighting the closest idle firework within 1.4m of the aimed ground spot
+  // Also allow lighting the closest idle firework within 1.2m of the aimed ground spot
   if (!target && lastGroundHit) {
-    let bestD = 1.4;
+    let bestD = 1.2;
     for (const item of fireworks.placedItems) {
       if (item.state !== 'idle') continue;
       const d = item.position.distanceTo(lastGroundHit);
@@ -715,6 +745,11 @@ function tryIgniteHovered() {
     }
   }
   if (target && target.state === 'idle') {
+    const dist = getHorizontalDist(playerPos, target.position);
+    if (dist > IGNITE_MAX_DIST) {
+      showToast(`🔥 Phải tới gần hơn (dưới ${IGNITE_MAX_DIST}m) mới châm lửa được! (Đang cách ${dist.toFixed(1)}m)`);
+      return;
+    }
     fireworks.igniteItem(target);
     igniteAnimTimer = 0.32;
   }
@@ -768,6 +803,9 @@ function updateAiming() {
     if (lastGroundHit && isLocked && !hoveredFirework) {
       ghostMesh.visible = true;
       ghostMesh.position.copy(lastGroundHit);
+      if (spec.isPresetKit) {
+        ghostMesh.rotation.y = yaw;
+      }
     } else {
       ghostMesh.visible = false;
     }
@@ -792,12 +830,15 @@ function updateAiming() {
         ? `[Chuột trái] Nối dây vào ${hoveredFirework.spec.fullName}`
         : `[Chuột trái] Chọn đầu dây tại ${hoveredFirework.spec.fullName}`;
     } else if (hoveredFirework.state === 'empty') {
-      contextHint.textContent = `🛢️ Ống Cối đang trống — Chọn phím 2 (Quả 3") hoặc phím 3 (Quả 8") để nạp pháo!`;
+      contextHint.textContent = `🛢️ Ống Cối trống — Chọn ô 2/3 để nạp pháo (Bấm C để dọn vỏ cối)`;
     } else if (hoveredFirework.state === 'idle') {
+      const dist = getHorizontalDist(playerPos, hoveredFirework.position);
       const label = hoveredFirework.typeId === 'mortarTube'
-        ? `Ống Cối (${hoveredFirework.loadedShell === 'shell8' ? 'Quả 8" Siêu Đại' : 'Quả 3"'})`
+        ? `Ống Cối (${hoveredFirework.loadedShell === 'shell8' ? 'Quả 8"' : 'Quả 3"'})`
         : hoveredFirework.spec.fullName;
-      contextHint.textContent = `[E / Chuột phải] Châm ngòi ${label}`;
+      contextHint.textContent = dist > IGNITE_MAX_DIST
+        ? `🔥 Lại gần hơn để châm ngòi ${label} (cách ${dist.toFixed(1)}m)`
+        : `[E / Chuột phải] Châm ngòi ${label}`;
     } else if (hoveredFirework.state === 'lit') {
       contextHint.textContent = `🔥 Ngòi đang cháy... lùi lại xem nào!`;
     } else if (hoveredFirework.state === 'active') {
@@ -848,15 +889,29 @@ function formatClock(totalSec) {
   return `${hh}:${mm}:${ss}`;
 }
 
+function triggerMidnightCelebration() {
+  midnightCelebrated = true;
+  midnightBannerTimer = 6.5;
+  village.cheerAt(playerPos);
+  // 1. Nhóm NPC cuối đường bắn nguyên 1 giàn pháo hoa setup lớn cực đẹp!
+  fireworks.triggerNpcMidnightShow(village.npcFireworkSpot);
+  // 2. Nhóm NPC giữa Ngã Ba đốt loạt pháo nổ đùng rộn rã quanh đống lửa!
+  fireworks.triggerBonfireMidnightBangs(village.bonfireSpot);
+  showToast('🎆 00:00 GIAO THỪA! Cuối đường bắn đại giàn pháo hoa, Ngã Ba đốt pháo nổ rộn ràng!');
+}
+
 function setGameClock(h, m, s = 0) {
   // Treat 00:00..05:59 as after-midnight New Year (86400+)
   const base = h < 6 ? 86400 + h * 3600 + m * 60 + s : h * 3600 + m * 60 + s;
   gameClockSec = base;
-  midnightCelebrated = gameClockSec >= 86400;
   if (gameClockSec >= 86400) {
-    midnightBannerTimer = 5.0;
-    npcFireworkTimer = 1.5;
+    if (!midnightCelebrated) {
+      triggerMidnightCelebration();
+    } else {
+      midnightBannerTimer = 5.0;
+    }
   } else {
+    midnightCelebrated = false;
     midnightBannerTimer = 0;
   }
   const str = formatClock(gameClockSec);
@@ -1085,11 +1140,8 @@ function animate() {
   const secToMidnight = 86400 - gameClockSec;
 
   if (!midnightCelebrated && isMidnightNow) {
-    midnightCelebrated = true;
-    midnightBannerTimer = 6.5;
-    village.cheerAt(playerPos);
-    fireworks.launchNpcFirework(village.npcFireworkSpot, playerPos);
-    npcFireworkTimer = 14 + Math.random() * 16;
+    triggerMidnightCelebration();
+    npcFireworkTimer = 24 + Math.random() * 18;
   }
 
   if (secToMidnight > 0 && secToMidnight <= 10.2) {

@@ -68,10 +68,26 @@ export const FIREWORK_CATALOG = [
   {
     id: 'cracker',
     name: 'Pháo Dây',
-    fullName: 'Bánh Pháo Đỏ Tết',
+    fullName: 'Bánh Pháo Đỏ Tết (Liên Thanh)',
     icon: '🧨',
     color: 0xdc2626,
     fuseTime: 1.1,
+  },
+  {
+    id: 'bang',
+    name: 'Pháo Nổ',
+    fullName: 'Pháo Nổ Đùng (Chỉ Nổ Tiếng To)',
+    icon: '💣',
+    color: 0xef4444,
+    fuseTime: 1.6,
+  },
+  {
+    id: 'presetKit',
+    name: 'Giàn Mẫu',
+    fullName: 'Giàn Pháo Giao Thừa (Đặt Tự Do)',
+    icon: '🎇',
+    color: 0xf59e0b,
+    isPresetKit: true,
   },
   {
     id: 'fuse',
@@ -253,9 +269,43 @@ export function createFireworkMesh(typeId, isGhost = false) {
     const tag = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.2), makeMat(0xfacc15));
     tag.position.y = 0.15;
     group.add(tag);
+  } else if (typeId === 'bang') {
+    // Classic red Pháo Nổ Đùng (sound-only big firecracker cylinder!)
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.42, 12), makeMat(0xdc2626));
+    cyl.rotation.z = Math.PI / 2;
+    cyl.position.y = 0.1;
+    group.add(cyl);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.098, 0.1, 12), makeMat(0xfacc15));
+    band.rotation.z = Math.PI / 2;
+    band.position.y = 0.1;
+    group.add(band);
+  } else if (typeId === 'presetKit') {
+    // Translucent 3D footprint ghost preview for freely placing the Preset Show anywhere!
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(2.6, 2.9, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    group.add(ring);
+    const markers = [
+      [-1.8, 1.4, 0x16a34a],
+      [1.8, 1.4, 0x16a34a],
+      [0, 2.2, 0xdc2626],
+      [0, 0, 0xb91c1c],
+      [-2.0, -1.8, 0x52525b],
+      [2.0, -1.8, 0x52525b],
+      [0, -2.4, 0x9333ea],
+    ];
+    markers.forEach(([mx, mz, col]) => {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.5, 0.65), makeMat(col));
+      box.position.set(mx, 0.25, mz);
+      group.add(box);
+    });
+    return group;
   }
 
-  const fuseY = typeId === 'cracker' ? 0.22 : 0.62;
+  const fuseY = typeId === 'cracker' || typeId === 'bang' ? 0.22 : 0.62;
   const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.22, 5), makeMat(0x84cc16));
   fuse.position.set(0.1, fuseY, 0);
   fuse.rotation.z = -0.45;
@@ -634,10 +684,17 @@ export class FireworkSystem {
   }
 
   clearSpentAndIdle(clearAll = false) {
+    // Clear spent shells/boxes AND empty mortar tubes on C! (Shift+C clears everything)
+    const removedSet = new Set();
     const keep = [];
     for (const item of this.placedItems) {
-      if (clearAll || item.state === 'spent') {
+      const shouldRemove =
+        clearAll ||
+        item.state === 'spent' ||
+        (item.typeId === 'mortarTube' && item.state === 'empty');
+      if (shouldRemove) {
         this.scene.remove(item.mesh);
+        removedSet.add(item);
       } else {
         keep.push(item);
       }
@@ -646,25 +703,31 @@ export class FireworkSystem {
 
     const keepFuses = [];
     for (const f of this.fuses) {
-      if (clearAll || f.done) {
+      if (clearAll || f.done || removedSet.has(f.a) || removedSet.has(f.b)) {
         this.scene.remove(f.line);
       } else {
         keepFuses.push(f);
       }
     }
     this.fuses = keepFuses;
+    return removedSet.size;
   }
 
-  spawnPresetShow() {
-    // Arranged neatly down the middle of the concrete hometown street!
-    const z121L = this.placeFirework('cake25', new THREE.Vector3(-1.8, 0.05, 4.5));
-    const z121R = this.placeFirework('cake25', new THREE.Vector3(1.8, 0.05, 4.5));
-    const cracker = this.placeFirework('cracker', new THREE.Vector3(0, 0.05, 6.2));
-    const cn49 = this.placeFirework('cake49', new THREE.Vector3(0, 0.05, 0.5));
+  // Place a full chained Tết Giao Thừa Preset Show freely at ANY world position!
+  spawnPresetShowAt(centerPos, rotY = 0) {
+    const at = (lx, lz) => {
+      const v = new THREE.Vector3(lx, 0, lz).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+      return new THREE.Vector3(centerPos.x + v.x, 0.04, centerPos.z + v.z);
+    };
 
-    const mL = this.placeFirework('mortarTube', new THREE.Vector3(-2.0, 0.05, -4.0));
-    const mR = this.placeFirework('mortarTube', new THREE.Vector3(2.0, 0.05, -4.0));
-    const mCenter = this.placeFirework('mortarTube', new THREE.Vector3(0, 0.05, -5.5));
+    const z121L = this.placeFirework('cake25', at(-1.8, 1.4));
+    const z121R = this.placeFirework('cake25', at(1.8, 1.4));
+    const cracker = this.placeFirework('cracker', at(0, 2.2));
+    const cn49 = this.placeFirework('cake49', at(0, 0));
+
+    const mL = this.placeFirework('mortarTube', at(-2.0, -1.8));
+    const mR = this.placeFirework('mortarTube', at(2.0, -1.8));
+    const mCenter = this.placeFirework('mortarTube', at(0, -2.4));
     this.loadShellIntoMortar(mL, 'shell3');
     this.loadShellIntoMortar(mR, 'shell3');
     this.loadShellIntoMortar(mCenter, 'shell8');
@@ -676,7 +739,41 @@ export class FireworkSystem {
     this.connectFuse(cn49, mR);
     this.connectFuse(mL, mCenter);
     this.connectFuse(mR, mCenter);
-    return 7;
+    return { count: 7, starter: cracker };
+  }
+
+  spawnPresetShow() {
+    return this.spawnPresetShowAt(new THREE.Vector3(0, 0.04, 1.0), 0).count;
+  }
+
+  // Grand Midnight 00:00 NPC Fireworks Show at the end of the village lane!
+  triggerNpcMidnightShow(origin) {
+    const { starter } = this.spawnPresetShowAt(origin, Math.PI);
+    // Add 2 extra 8" Mega Mortars for an unforgettable 00:00 village finale!
+    const extraL = this.placeFirework('mortarTube', new THREE.Vector3(origin.x - 3.0, 0.04, origin.z - 1.5));
+    const extraR = this.placeFirework('mortarTube', new THREE.Vector3(origin.x + 3.0, 0.04, origin.z - 1.5));
+    this.loadShellIntoMortar(extraL, 'shell8');
+    this.loadShellIntoMortar(extraR, 'shell8');
+    this.connectFuse(starter, extraL);
+    this.connectFuse(starter, extraR);
+    this.igniteItem(starter, true);
+  }
+
+  // Midnight 00:00 Bonfire NPC group blasting loud sound-only Pháo Nổ!
+  triggerBonfireMidnightBangs(bonfirePos) {
+    const spots = [
+      [2.1, 1.5], [-2.1, 1.5], [0, -2.5], [2.4, -1.2], [-2.4, -1.2],
+    ];
+    let prev = null;
+    spots.forEach(([ox, oz], idx) => {
+      const b = this.placeFirework(
+        idx === 0 ? 'cracker' : 'bang',
+        new THREE.Vector3(bonfirePos.x + ox, 0.04, bonfirePos.z + oz)
+      );
+      if (prev) this.connectFuse(prev, b);
+      else this.igniteItem(b, true);
+      prev = b;
+    });
   }
 
   _getCakeTubePos(item, shotIdx) {
@@ -1227,6 +1324,51 @@ export class FireworkSystem {
             item.state = 'empty';
             const vis = item.mesh.getObjectByName('loadedShellVisual');
             if (vis) vis.visible = false;
+          } else if (item.typeId === 'bang') {
+            // Sound-Only Pháo Nổ Đùng: Huge sharp ground BANG + shock flash + smoke + red paper scraps (NO aerial flowers!)
+            const pos = item.position;
+            const dist = pos.distanceTo(playerPos);
+            this.sound.playExplosion('mega', dist * 0.75);
+            this.sound.playCrackle(dist * 0.6, 0.85, true);
+            this._flashLight(pos.clone().add(new THREE.Vector3(0, 0.5, 0)), 0xffaa44, 65, 0.16, 45);
+            if (this.onCameraShake) {
+              const shake = Math.max(0, (1 - dist / 42) * 0.42);
+              if (shake > 0.01) this.onCameraShake(shake);
+            }
+            // Thick white-gray blast smoke cloud
+            for (let s = 0; s < (this.isMobile ? 4 : 8); s++) {
+              this._spawnSmoke(
+                pos.x + (Math.random() - 0.5) * 0.6,
+                0.3 + Math.random() * 0.4,
+                pos.z + (Math.random() - 0.5) * 0.6,
+                (Math.random() - 0.5) * 2.8,
+                1.6 + Math.random() * 2.2,
+                (Math.random() - 0.5) * 2.8,
+                2.2 + Math.random() * 1.4,
+                3.0,
+                3.2,
+                0.32,
+                0xe5e7eb
+              );
+            }
+            // Flying red paper scraps & brief orange shock sparks
+            for (let k = 0; k < (this.isMobile ? 16 : 30); k++) {
+              const isPaper = k % 2 === 0;
+              this._spawnParticle(
+                pos.x, 0.2, pos.z,
+                (Math.random() - 0.5) * 11,
+                3.5 + Math.random() * 6.5,
+                (Math.random() - 0.5) * 11,
+                isPaper ? 0xff2222 : 0xffcc55,
+                isPaper ? 0.75 : 1.1,
+                0.35 + Math.random() * 0.35,
+                0.92,
+                -11.5
+              );
+            }
+            item.mesh.visible = false;
+            item.state = 'spent';
+            this.village.cheerAt(pos);
           } else if (item.typeId === 'rocket') {
             this._launchShell(
               item.position.clone().add(new THREE.Vector3(0, 0.9, 0)),
