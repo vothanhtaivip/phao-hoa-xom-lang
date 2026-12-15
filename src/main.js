@@ -3,6 +3,7 @@ import { CSS3DRenderer, CSS3DObject } from 'three/examples/jsm/renderers/CSS3DRe
 import { SoundEngine } from './audio.js';
 import { MusicPlayer, extractYouTubeId } from './music.js';
 import { VillageWorld, createNameTagSprite } from './village.js';
+import { createCharacterMesh } from './character.js';
 import { FIREWORK_CATALOG, FireworkSystem, createFireworkMesh } from './fireworks.js';
 
 // --- DOM Elements ---
@@ -298,51 +299,25 @@ const DANCE_NAMES = [
 ];
 const keys = {};
 
-// --- Tài's 3D Player Avatar (visible in 3rd-Person mode!) ---
+// --- Tài's Detailed 3D Player Avatar (visible in 3rd-Person mode!) ---
 function createTaiAvatar() {
-  const g = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.7 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
-  const jacketMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 }); // Festive Red Tết jacket
-  const jeansMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.85 });
-
-  const legGeo = new THREE.CylinderGeometry(0.095, 0.085, 0.78, 8);
-  legGeo.translate(0, -0.39, 0);
-  const legL = new THREE.Mesh(legGeo, jeansMat);
-  legL.position.set(-0.13, 0.78, 0);
-  g.add(legL);
-  const legR = new THREE.Mesh(legGeo, jeansMat);
-  legR.position.set(0.13, 0.78, 0);
-  g.add(legR);
-
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.27, 0.7, 10), jacketMat);
-  torso.position.y = 1.1;
-  g.add(torso);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), skinMat);
-  head.position.y = 1.66;
-  g.add(head);
-
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
-  hair.position.y = 1.7;
-  g.add(hair);
-
-  const armGeo = new THREE.CylinderGeometry(0.065, 0.058, 0.58, 8);
-  armGeo.translate(0, -0.26, 0);
-  const armL = new THREE.Mesh(armGeo, jacketMat);
-  armL.position.set(-0.31, 1.38, 0);
-  g.add(armL);
-  const armR = new THREE.Mesh(armGeo, jacketMat);
-  armR.position.set(0.31, 1.38, 0);
-  g.add(armR);
-
+  const charObj = createCharacterMesh({
+    shirtColor: 0xdc2626,    // Festive Red Tết Streetwear Hoodie
+    pantsColor: 0x1e3a5f,    // Dark Blue Jeans
+    shoeColor: 0xf8fafc,     // Crisp White Sneakers
+    skinColor: 0xf2c6a0,
+    hairColor: 0x18181b,
+    hairStyle: 'undercut',
+    outfitStyle: 'hoodie',
+    accentColor: 0xfacc15,
+    scale: 1.02,
+  });
   const tag = createNameTagSprite('Tài', 'rgba(185, 28, 28, 0.88)', '#fef08a');
-  tag.position.set(0, 2.25, 0);
-  g.add(tag);
-
-  g.visible = false;
-  scene.add(g);
-  return { group: g, armL, armR, legL, legR };
+  tag.position.set(0, 2.28, 0);
+  charObj.group.add(tag);
+  charObj.group.visible = false;
+  scene.add(charObj.group);
+  return charObj;
 }
 
 const taiAvatar = createTaiAvatar();

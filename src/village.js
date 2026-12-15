@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createCharacterMesh } from './character.js';
 
 // Authentic 3D Recreation of the User's Real Street (Ngã Ba Mãnh Hổ - Tuy Phước, Bình Định)
 // Exact West-side order (z: -24 -> +42):
@@ -1535,68 +1536,91 @@ export class VillageWorld {
       spots.push([Math.cos(a) * 2.85, 54 + Math.sin(a) * 2.85, bfColors[i], 0, 54]);
     }
 
-    // 4. Gia đình Tài: Chỉ có Ba, Mẹ, Anh Hai di chuyển quanh nhà Tài!
+    // 4. Gia đình Tài: Ba, Mẹ, Anh Hai di chuyển quanh nhà Tài với tạo hình riêng cực đẹp!
     const familyWalkers = [
-      { name: 'Ba', x: -3.5, zMin: -2.8, zMax: 8.8, z: 0.5, dir: 1, speed: 0.95, color: 0x1d4ed8 },
-      { name: 'Mẹ', x: -4.1, zMin: -2.2, zMax: 8.2, z: 5.5, dir: -1, speed: 0.85, color: 0xe11d48 },
-      { name: 'Anh Hai', x: -2.9, zMin: -3.2, zMax: 9.5, z: 3.0, dir: 1, speed: 1.15, color: 0x059669 },
+      {
+        name: 'Ba', x: -3.5, zMin: -2.8, zMax: 8.8, z: 0.5, dir: 1, speed: 0.95,
+        profile: {
+          shirtColor: 0x1e3a8a, pantsColor: 0x1e293b, shoeColor: 0x292524,
+          hairColor: 0x27272a, hairStyle: 'shortPart', outfitStyle: 'polo', hasGlasses: true,
+        },
+      },
+      {
+        name: 'Mẹ', x: -4.1, zMin: -2.2, zMax: 8.2, z: 5.5, dir: -1, speed: 0.85,
+        profile: {
+          shirtColor: 0xdc2626, pantsColor: 0xf8fafc, shoeColor: 0xfef3c7,
+          hairColor: 0x18181b, hairStyle: 'bun', outfitStyle: 'aodai', accentColor: 0xfacc15, isFemale: true, scale: 0.96,
+        },
+      },
+      {
+        name: 'Anh Hai', x: -2.9, zMin: -3.2, zMax: 9.5, z: 3.0, dir: 1, speed: 1.15,
+        profile: {
+          shirtColor: 0x059669, pantsColor: 0x1f2937, shoeColor: 0xf8fafc,
+          hairColor: 0x18181b, hairStyle: 'undercut', outfitStyle: 'jacket', scale: 1.03,
+        },
+      },
     ];
 
     // 5. Bà Bé & Ông Khương ngồi cạnh nhau trên CÙNG 1 ghế đá đối diện nhà Tài!
     const seatedElders = [
-      { name: 'Bà Bé', x: 4.02, z: -2.86, color: 0x9333ea, hairColor: 0xd1d5db },
-      { name: 'Ông Khương', x: 4.02, z: -2.14, color: 0x0f766e, hairColor: 0xe5e7eb },
+      {
+        name: 'Bà Bé', x: 4.02, z: -2.86,
+        profile: {
+          shirtColor: 0x7e22ce, pantsColor: 0x1e1b4b, shoeColor: 0x44403c,
+          hairColor: 0xe5e7eb, hairStyle: 'bun', outfitStyle: 'cardigan', accentColor: 0xfef08a,
+          isFemale: true, isElder: true, scale: 0.93,
+        },
+      },
+      {
+        name: 'Ông Khương', x: 4.02, z: -2.14,
+        profile: {
+          shirtColor: 0x0f766e, pantsColor: 0x57534e, shoeColor: 0x292524,
+          hairColor: 0xd1d5db, hairStyle: 'shortPart', outfitStyle: 'cardigan', accentColor: 0xd6d3d1,
+          isElder: true, hasGlasses: true, scale: 0.96,
+        },
+      },
     ];
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.7 });
-    const defaultHairMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+    const hairStylesM = ['undercut', 'shortPart', 'cap'];
+    const hairStylesF = ['longStraight', 'bob', 'bun'];
+    const outfitsM = ['jacket', 'polo', 'hoodie', 'cardigan'];
+    const outfitsF = ['aodai', 'cardigan', 'hoodie'];
+    const pantsPool = [0x1e293b, 0x1e3a5f, 0x374151, 0x44403c, 0xf8fafc];
+    const skinPool = [0xf2c6a0, 0xe8b48a, 0xf5d0b0];
+    const hairColors = [0x18181b, 0x271c19, 0x3b2820, 0x1f2937];
 
-    const spawnNpcMesh = (vx, vz, shirtColor, lookX, lookZ, extra = {}) => {
-      const g = new THREE.Group();
-      g.rotation.order = 'YXZ';
+    const spawnNpcMesh = (vx, vz, shirtColor, lookX, lookZ, extra = {}, idxSeed = 0) => {
+      let profile = extra.profile;
+      if (!profile) {
+        const isFemale = idxSeed % 2 === 1;
+        const outfitStyle = isFemale
+          ? outfitsF[idxSeed % outfitsF.length]
+          : outfitsM[idxSeed % outfitsM.length];
+        profile = {
+          shirtColor,
+          pantsColor: outfitStyle === 'aodai' ? 0xf8fafc : pantsPool[idxSeed % pantsPool.length],
+          shoeColor: idxSeed % 3 === 0 ? 0xf8fafc : 0x27272a,
+          skinColor: skinPool[idxSeed % skinPool.length],
+          hairColor: hairColors[idxSeed % hairColors.length],
+          hairStyle: isFemale ? hairStylesF[idxSeed % hairStylesF.length] : hairStylesM[idxSeed % hairStylesM.length],
+          outfitStyle,
+          accentColor: idxSeed % 2 === 0 ? 0xfacc15 : 0xef4444,
+          isFemale,
+          hasGlasses: idxSeed % 6 === 0,
+          scale: isFemale ? 0.95 : 0.98 + (idxSeed % 3) * 0.03,
+        };
+      }
+
+      const charObj = createCharacterMesh(profile);
+      const g = charObj.group;
+      const { armL, armR, legL, legR } = charObj;
+
       g.position.set(vx, 0, vz);
       const tx = lookX !== undefined ? lookX : 0;
       const tz = lookZ !== undefined ? lookZ : vz;
       g.rotation.y = Math.atan2(tx - vx, tz - vz);
 
-      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.75 });
-      const hairMat = extra.hairColor
-        ? new THREE.MeshStandardMaterial({ color: extra.hairColor, roughness: 0.9 })
-        : defaultHairMat;
-
-      const legGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.78, 6);
-      legGeo.translate(0, -0.39, 0);
-      const legL = new THREE.Mesh(legGeo, pantsMat);
-      legL.position.set(-0.12, 0.78, 0);
-      g.add(legL);
-      const legR = new THREE.Mesh(legGeo, pantsMat);
-      legR.position.set(0.12, 0.78, 0);
-      g.add(legR);
-
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.68, 8), shirtMat);
-      torso.position.y = 1.08;
-      g.add(torso);
-
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 10), skinMat);
-      head.position.y = 1.62;
-      g.add(head);
-
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
-      hair.position.y = 1.66;
-      g.add(hair);
-
-      const armGeo = new THREE.CylinderGeometry(0.06, 0.055, 0.55, 6);
-      armGeo.translate(0, -0.25, 0);
-      const armL = new THREE.Mesh(armGeo, shirtMat);
-      armL.position.set(-0.3, 1.35, 0);
-      g.add(armL);
-      const armR = new THREE.Mesh(armGeo, shirtMat);
-      armR.position.set(0.3, 1.35, 0);
-      g.add(armR);
-
       if (extra.isSeated) {
-        // Seated pose on the concrete stone bench!
         g.position.y = -0.32;
         legL.rotation.x = -Math.PI / 2.2;
         legR.rotation.x = -Math.PI / 2.2;
@@ -1606,7 +1630,7 @@ export class VillageWorld {
 
       if (extra.name) {
         const tag = createNameTagSprite(extra.name);
-        tag.position.set(0, 2.18, 0);
+        tag.position.set(0, 2.22, 0);
         g.add(tag);
       }
 
@@ -1624,14 +1648,15 @@ export class VillageWorld {
       });
     };
 
-    spots.forEach(([vx, vz, shirtColor, lookX, lookZ]) => {
+    spots.forEach(([vx, vz, shirtColor, lookX, lookZ], idx) => {
       const isBonfireNpc = lookZ === 54;
-      spawnNpcMesh(vx, vz, shirtColor, lookX, lookZ, { isBonfireNpc });
+      spawnNpcMesh(vx, vz, shirtColor, lookX, lookZ, { isBonfireNpc }, idx);
     });
 
     familyWalkers.forEach((w) => {
-      spawnNpcMesh(w.x, w.z, w.color, w.x, w.z + w.dir * 4, {
+      spawnNpcMesh(w.x, w.z, w.profile.shirtColor, w.x, w.z + w.dir * 4, {
         name: w.name,
+        profile: w.profile,
         isWalker: true,
         walkDir: w.dir,
         walkSpeed: w.speed,
@@ -1642,10 +1667,10 @@ export class VillageWorld {
     });
 
     seatedElders.forEach((e) => {
-      spawnNpcMesh(e.x, e.z, e.color, 0, e.z, {
+      spawnNpcMesh(e.x, e.z, e.profile.shirtColor, 0, e.z, {
         name: e.name,
+        profile: e.profile,
         isSeated: true,
-        hairColor: e.hairColor,
       });
     });
   }
