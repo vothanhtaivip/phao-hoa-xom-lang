@@ -1304,12 +1304,23 @@ function animate() {
 
   renderer.render(scene, camera);
 
-  // Sync live 3D YouTube CSS3D billboard visibility (only show when in front of screen & within 95m!)
+  // Sync live 3D YouTube CSS3D billboard visibility:
+  // Only show visually when player is actually in the open Ngã Ba (z > 47.2) in front of the screen,
+  // so it NEVER bleeds through Nhà Sách Giao Hồng or other houses! (Audio continues smoothly!)
   if (is3dYouTubePlaying) {
     const distToScreen = camera.position.distanceTo(yt3dScreenObj.position);
-    const inFront = camera.position.x > -22.8;
-    yt3dScreenObj.visible = inFront && distToScreen < 95 && !isScreenModalOpen;
-    cssRenderer.render(cssScene, camera);
+    const hasClearView =
+      camera.position.z > 47.2 &&
+      camera.position.x > -22.8 &&
+      distToScreen < 52 &&
+      !isScreenModalOpen;
+    cssRenderer.domElement.style.visibility = hasClearView ? 'visible' : 'hidden';
+    if (hasClearView) {
+      yt3dScreenObj.visible = true;
+      cssRenderer.render(cssScene, camera);
+    }
+  } else {
+    cssRenderer.domElement.style.visibility = 'hidden';
   }
 }
 
