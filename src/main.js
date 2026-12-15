@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CSS3DRenderer, CSS3DObject } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { SoundEngine } from './audio.js';
 import { MusicPlayer, extractYouTubeId } from './music.js';
 import { VillageWorld, createNameTagSprite } from './village.js';
@@ -45,9 +46,8 @@ const screenModal = document.getElementById('screen-modal');
 const btnCloseScreen = document.getElementById('btn-close-screen');
 const screenYtInput = document.getElementById('screen-yt-input');
 const btnPlayScreenYt = document.getElementById('btn-play-screen-yt');
+const btnStopScreen = document.getElementById('btn-stop-screen');
 const screenMp4Input = document.getElementById('screen-mp4-input');
-const screenYtIframe = document.getElementById('screen-yt-iframe');
-const screenPlaceholder = document.getElementById('screen-placeholder');
 
 const isTouchDevice =
   window.matchMedia('(pointer: coarse)').matches ||
@@ -82,6 +82,27 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouchDevice ? 1.25 : 
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 container.appendChild(renderer.domElement);
+
+// --- CSS3DRenderer for REAL LIVE 3D YouTube Playback on the Giant Ngã Ba Screen! ---
+const cssScene = new THREE.Scene();
+const cssRenderer = new CSS3DRenderer();
+cssRenderer.setSize(window.innerWidth, window.innerHeight);
+cssRenderer.domElement.style.cssText =
+  'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2;overflow:hidden;';
+container.appendChild(cssRenderer.domElement);
+
+const yt3dIframe = document.createElement('iframe');
+yt3dIframe.style.cssText = 'width:1280px;height:720px;border:0;background:#000;pointer-events:none;';
+yt3dIframe.allow = 'autoplay; encrypted-media; fullscreen';
+
+const yt3dScreenObj = new CSS3DObject(yt3dIframe);
+yt3dScreenObj.position.set(-22.65, 5.4, 54);
+yt3dScreenObj.rotation.y = Math.PI / 2;
+const screenScale = 12.0 / 1280; // Exact 12m x 6.75m match to the 3D LED screen!
+yt3dScreenObj.scale.set(screenScale, screenScale, screenScale);
+yt3dScreenObj.visible = false;
+cssScene.add(yt3dScreenObj);
+let is3dYouTubePlaying = false;
 
 // --- Sky, Stars, Moon & Lighting ---
 const hemiLight = new THREE.HemisphereLight(0x3a4f8a, 0x1b241c, 0.65);
@@ -326,8 +347,8 @@ function createTaiAvatar() {
 
 const taiAvatar = createTaiAvatar();
 
-// --- Inventory & Placement State ---
-let selectedSlot = 0;
+// --- Inventory & Placement State (-1 = Empty Hands / Tay Không!) ---
+let selectedSlot = -1;
 let ghostMesh = null;
 let fuseStartItem = null;
 let hoveredFirework = null;
@@ -350,8 +371,12 @@ function buildHotbar() {
   });
 }
 
-function selectSlot(idx) {
-  selectedSlot = ((idx % FIREWORK_CATALOG.length) + FIREWORK_CATALOG.length) % FIREWORK_CATALOG.length;
+function selectSlot(idx, allowToggleOff = true) {
+  if (idx === -1 || (allowToggleOff && idx === selectedSlot)) {
+    selectedSlot = -1;
+  } else {
+    selectedSlot = ((idx % FIREWORK_CATALOG.length) + FIREWORK_CATALOG.length) % FIREWORK_CATALOG.length;
+  }
   fuseStartItem = null;
   document.querySelectorAll('.hotbar-slot').forEach((el, i) => {
     el.classList.toggle('selected', i === selectedSlot);
@@ -364,6 +389,7 @@ function rebuildGhost() {
     scene.remove(ghostMesh);
     ghostMesh = null;
   }
+  if (selectedSlot < 0) return;
   const spec = FIREWORK_CATALOG[selectedSlot];
   if (!spec.isTool && !spec.isShell) {
     ghostMesh = createFireworkMesh(spec.id, true);
@@ -440,9 +466,6 @@ function openBigScreenModal() {
 function closeBigScreenModal() {
   isScreenModalOpen = false;
   screenModal.classList.add('hidden');
-  screenYtIframe.src = '';
-  screenYtIframe.style.display = 'none';
-  screenPlaceholder.style.display = 'flex';
   enterGame();
 }
 
@@ -455,17 +478,31 @@ btnPlayScreenYt.addEventListener('click', () => {
     return;
   }
   if (!music.isMuted) music.toggleMute();
-  screenPlaceholder.style.display = 'none';
-  screenYtIframe.style.display = 'block';
-  screenYtIframe.src = `https://www.youtube.com/embed/${id}?autoplay=1&rel=0`;
+  if (screenVideoEl) screenVideoEl.pause();
+  yt3dIframe.src = `https://www.youtube.com/embed/${id}?autoplay=1&rel=0&controls=0&playsinline=1&origin=${encodeURIComponent(window.location.origin)}`;
+  is3dYouTubePlaying = true;
+  yt3dScreenObj.visible = true;
   village.setBigScreenYouTubePoster(id, 'ĐANG PHÁT VIDEO NGÃ BA');
-  showToast('📺 Đang phát video YouTube trên Màn Hình Lớn Ngã Ba!');
+  closeBigScreenModal();
+  showToast('📺 Đã chiếu trực tiếp video YouTube lên màn hình 3D Ngã Ba!');
+});
+
+btnStopScreen.addEventListener('click', () => {
+  is3dYouTubePlaying = false;
+  yt3dScreenObj.visible = false;
+  yt3dIframe.src = '';
+  if (screenVideoEl) screenVideoEl.pause();
+  closeBigScreenModal();
+  showToast('⏹ Đã tắt video trên màn hình Ngã Ba');
 });
 
 screenMp4Input.addEventListener('change', (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   if (!music.isMuted) music.toggleMute();
+  is3dYouTubePlaying = false;
+  yt3dScreenObj.visible = false;
+  yt3dIframe.src = '';
   if (!screenVideoEl) {
     screenVideoEl = document.createElement('video');
     screenVideoEl.loop = true;
@@ -495,6 +532,10 @@ function handleToggleLighter() {
 }
 
 function handlePrimaryPlaceOrLoad() {
+  if (selectedSlot < 0) {
+    showToast('✋ Bạn đang đi tay không — Chọn loại pháo (phím 1-0) để cầm!');
+    return;
+  }
   const spec = FIREWORK_CATALOG[selectedSlot];
   if (spec.isShell) {
     if (hoveredFirework && hoveredFirework.typeId === 'mortarTube') {
@@ -734,7 +775,8 @@ document.addEventListener('mousemove', (e) => {
 // Scroll Wheel Slot Switch
 window.addEventListener('wheel', (e) => {
   if (!isLocked) return;
-  selectSlot(selectedSlot + (e.deltaY > 0 ? 1 : -1));
+  const next = selectedSlot < 0 ? 0 : selectedSlot + (e.deltaY > 0 ? 1 : -1);
+  selectSlot(next, false);
 });
 
 // Keyboard Controls
@@ -903,10 +945,10 @@ function updateAiming() {
     lastGroundHit = gHits[0].point;
   }
 
-  const spec = FIREWORK_CATALOG[selectedSlot];
+  const spec = selectedSlot >= 0 ? FIREWORK_CATALOG[selectedSlot] : null;
 
   if (ghostMesh) {
-    if (lastGroundHit && isLocked && !hoveredFirework) {
+    if (lastGroundHit && isLocked && !hoveredFirework && spec) {
       ghostMesh.visible = true;
       ghostMesh.position.copy(lastGroundHit);
       if (spec.isPresetKit) {
@@ -923,7 +965,7 @@ function updateAiming() {
   if (hoveredFirework) {
     crosshair.classList.add('active-target');
     contextHint.classList.remove('hidden');
-    if (spec.isShell) {
+    if (spec && spec.isShell) {
       if (hoveredFirework.typeId === 'mortarTube' && hoveredFirework.state === 'empty') {
         contextHint.textContent = `[Chuột trái] Bỏ ${spec.name} vào Ống Cối`;
       } else if (hoveredFirework.typeId === 'mortarTube' && hoveredFirework.state === 'idle') {
@@ -931,7 +973,7 @@ function updateAiming() {
       } else {
         contextHint.textContent = `Chỉ vào Ống Cối trống (phím 1) để bỏ ${spec.name}`;
       }
-    } else if (spec.id === 'fuse') {
+    } else if (spec && spec.id === 'fuse') {
       contextHint.textContent = fuseStartItem
         ? `[Chuột trái] Nối dây vào ${hoveredFirework.spec.fullName}`
         : `[Chuột trái] Chọn đầu dây tại ${hoveredFirework.spec.fullName}`;
@@ -970,10 +1012,10 @@ function updateAiming() {
     contextHint.textContent = `🪑 Đang ngồi ghế đá — Bấm [Space] hoặc [E] để đứng dậy`;
   } else {
     crosshair.classList.remove('active-target');
-    if (spec.isShell) {
+    if (spec && spec.isShell) {
       contextHint.classList.remove('hidden');
       contextHint.textContent = `Đang cầm ${spec.name} — Chỉ vào Ống Cối trống rồi bấm Chuột trái để bỏ vào nòng`;
-    } else if (spec.id === 'fuse' && fuseStartItem) {
+    } else if (spec && spec.id === 'fuse' && fuseStartItem) {
       contextHint.classList.remove('hidden');
       contextHint.textContent = `〰️ Đang kéo dây từ ${fuseStartItem.spec.name} — Chỉ vào quả pháo khác để nối`;
     } else {
@@ -987,6 +1029,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  cssRenderer.setSize(window.innerWidth, window.innerHeight);
 });
 
 // --- New Year Eve Clock (Default: 23:55:00; NPCs fire ONLY at 00:00:00+!) ---
@@ -1285,6 +1328,14 @@ function animate() {
   statLaunched.textContent = fireworks.totalLaunched;
 
   renderer.render(scene, camera);
+
+  // Sync live 3D YouTube CSS3D billboard visibility (only show when in front of screen & within 95m!)
+  if (is3dYouTubePlaying) {
+    const distToScreen = camera.position.distanceTo(yt3dScreenObj.position);
+    const inFront = camera.position.x > -22.8;
+    yt3dScreenObj.visible = inFront && distToScreen < 95 && !isScreenModalOpen;
+    cssRenderer.render(cssScene, camera);
+  }
 }
 
 applyTimeMode();

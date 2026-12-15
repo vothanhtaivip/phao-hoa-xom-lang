@@ -93,22 +93,24 @@
 
   <!-- Giant Cinema Screen Video Modal (Ngã Ba Left Side) -->
   <div id="screen-modal" class="hidden">
-    <div class="screen-modal-card">
+    <div class="screen-modal-card" style="width:min(580px,94vw);">
       <div class="screen-modal-head">
-        <span>📺 MÀN HÌNH LED NGÃ BA — XEM VIDEO CÙNG XÓM</span>
-        <button id="btn-close-screen" class="btn-close-x">✕ Đóng &amp; Chơi Tiếp</button>
+        <span>📺 GẮN LINK VIDEO LÊN MÀN HÌNH 3D NGÃ BA</span>
+        <button id="btn-close-screen" class="btn-close-x">✕ Đóng</button>
       </div>
       <div class="screen-input-row">
-        <input type="text" id="screen-yt-input" placeholder="Dán link YouTube (Táo Quân, MV Tết, phim, bóng đá...)" />
-        <button id="btn-play-screen-yt" class="btn-small">▶ Phát YouTube</button>
+        <input type="text" id="screen-yt-input" placeholder="Dán link YouTube (Táo Quân, Độ Mixi, MV Tết, phim...)" />
+        <button id="btn-play-screen-yt" class="btn-small">▶ Chiếu Lên 3D</button>
+      </div>
+      <div class="screen-input-row" style="justify-content:space-between;align-items:center;">
         <label class="btn-upload">
-          📁 Phát MP4 lên màn hình 3D
+          📁 Hoặc chọn file Video MP4 từ máy
           <input type="file" id="screen-mp4-input" accept="video/*" hidden />
         </label>
+        <button id="btn-stop-screen" class="btn-chip">⏹ Tắt Video</button>
       </div>
-      <div class="screen-player-wrap">
-        <iframe id="screen-yt-iframe" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
-        <div id="screen-placeholder">Dán link YouTube ở trên hoặc chọn file Video MP4 để phát trực tiếp lên màn hình khổng lồ!</div>
+      <div style="font-size:12px;color:#94a3b8;">
+        Bấm <strong>▶ Chiếu Lên 3D</strong> là khung tự tắt và video phát thẳng trực tiếp trên màn hình LED khổng lồ ngoài Ngã Ba luôn!
       </div>
     </div>
   </div>
