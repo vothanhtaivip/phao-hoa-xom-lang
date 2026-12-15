@@ -156,12 +156,7 @@ const fireworks = new FireworkSystem(scene, sound, village, (amount) => {
   cameraShake = Math.min(0.55, Math.max(cameraShake, amount));
 }, isTouchDevice);
 
-// Place a welcoming starter set right on the concrete road in front of your house!
-fireworks.placeFirework('cake25', new THREE.Vector3(-1.8, 0.03, 2.5));
-fireworks.placeFirework('cake49', new THREE.Vector3(0.4, 0.03, 0.2));
-const starterTube = fireworks.placeFirework('mortarTube', new THREE.Vector3(2.0, 0.03, 2.5));
-fireworks.loadShellIntoMortar(starterTube, 'shell8');
-fireworks.placeFirework('mortarTube', new THREE.Vector3(2.0, 0.03, 4.2)); // Empty tube ready to load!
+// Start with a completely clean street (no pre-placed fireworks!)
 
 // --- Music UI Sync ---
 function syncMusicUI() {
@@ -623,7 +618,7 @@ bindMobileBtn('m-btn-all', () => {
 });
 bindMobileBtn('m-btn-clear', () => {
   const removed = fireworks.clearSpentAndIdle(false);
-  showToast(removed > 0 ? `🧹 Đã dọn ${removed} vỏ pháo & ống cối trống!` : '🧹 Không có vỏ pháo hay ống cối trống nào để dọn');
+  showToast(removed > 0 ? `🧹 Đã dọn sạch ${removed} pháo & vỏ trên sân!` : '🧹 Sân đã sạch bóng rồi');
 });
 bindMobileBtn('m-btn-music', () => {
   const t = music.nextTrack();
@@ -690,11 +685,9 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyC') {
     const removed = fireworks.clearSpentAndIdle(e.shiftKey);
     showToast(
-      e.shiftKey
-        ? '🧹 Đã dọn sạch toàn bộ pháo trên sân'
-        : removed > 0
-          ? `🧹 Đã dọn ${removed} vỏ pháo & ống cối trống!`
-          : '🧹 Không có vỏ pháo hay ống cối trống nào để dọn'
+      removed > 0
+        ? `🧹 Đã dọn sạch ${removed} pháo & vỏ trên sân!`
+        : '🧹 Sân đã sạch bóng rồi'
     );
   } else if (e.code === 'BracketRight') {
     const t = music.nextTrack();

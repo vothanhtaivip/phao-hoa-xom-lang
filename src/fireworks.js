@@ -684,14 +684,15 @@ export class FireworkSystem {
   }
 
   clearSpentAndIdle(clearAll = false) {
-    // Clear spent shells/boxes AND empty mortar tubes on C! (Shift+C clears everything)
+    // Clear spent shells, empty mortar tubes, AND unlit/idle fireworks on C! (Shift+C clears active ones too)
     const removedSet = new Set();
     const keep = [];
     for (const item of this.placedItems) {
       const shouldRemove =
         clearAll ||
         item.state === 'spent' ||
-        (item.typeId === 'mortarTube' && item.state === 'empty');
+        item.state === 'empty' ||
+        item.state === 'idle';
       if (shouldRemove) {
         this.scene.remove(item.mesh);
         removedSet.add(item);
