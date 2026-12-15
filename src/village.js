@@ -341,6 +341,8 @@ export class VillageWorld {
     this.colliders = [];
     this.villagers = [];
     this.benches = [];
+    this.bigScreenMesh = null;
+    this.bigScreenLight = null;
     this.roofTex = createRoofTexture();
     this.bonfireLight = null;
     this.bonfireFlames = [];
@@ -534,6 +536,129 @@ export class VillageWorld {
 
     this.scene.add(fireGroup);
     this._addCollider(0, 54, 2.2, 2.2);
+
+    // === MÀN HÌNH LED KHỔNG LỒ XEM VIDEO BÊN TRÁI NGÃ BA (x = -23, z = 54) ===
+    this._buildBigCinemaScreen(-23, 54);
+  }
+
+  _buildBigCinemaScreen(xPos, zPos) {
+    const g = new THREE.Group();
+    g.position.set(xPos, 0, zPos);
+    g.rotation.y = Math.PI / 2; // Facing East (+X) right toward the Ngã Ba & bonfire!
+
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.65, roughness: 0.35 });
+    const goldTrim = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.3 });
+
+    // Heavy steel support legs & platform base
+    const stageBase = new THREE.Mesh(
+      new THREE.BoxGeometry(13.2, 0.55, 2.4),
+      new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.85 })
+    );
+    stageBase.position.y = 0.28;
+    g.add(stageBase);
+
+    [-5.6, 5.6].forEach((px) => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 9.2, 0.45), steelMat);
+      pillar.position.set(px, 4.6, -0.2);
+      g.add(pillar);
+    });
+
+    // Huge 12m x 6.8m LED Screen Housing
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(12.6, 7.3, 0.55), steelMat);
+    frame.position.set(0, 5.4, 0);
+    g.add(frame);
+
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.22, 0.65), goldTrim);
+    topBar.position.set(0, 9.1, 0);
+    g.add(topBar);
+    const botBar = topBar.clone();
+    botBar.position.y = 1.7;
+    g.add(botBar);
+
+    // Default Standby Canvas Texture for the Giant LED Screen
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 576;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 1024, 576);
+    grad.addColorStop(0, '#450a0a');
+    grad.addColorStop(0.5, '#991b1b');
+    grad.addColorStop(1, '#7c2d12');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 576);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(20, 20, 984, 536);
+
+    ctx.fillStyle = '#fde047';
+    ctx.textAlign = 'center';
+    ctx.font = '900 62px "Segoe UI", sans-serif';
+    ctx.fillText('📺 MÀN HÌNH LED NGÃ BA', 512, 185);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 38px "Segoe UI", sans-serif';
+    ctx.fillText('CHÚC MỪNG NĂM MỚI • XÓM LÀNG VUI VẺ', 512, 280);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 34px "Segoe UI", sans-serif';
+    ctx.fillText('👉 Lại gần bấm [E] để gắn link YouTube / Video MP4!', 512, 395);
+
+    const standbyTex = new THREE.CanvasTexture(c);
+    standbyTex.colorSpace = THREE.SRGBColorSpace;
+
+    const screenMat = new THREE.MeshBasicMaterial({ map: standbyTex });
+    this.bigScreenMesh = new THREE.Mesh(new THREE.PlaneGeometry(12.0, 6.75), screenMat);
+    this.bigScreenMesh.position.set(0, 5.4, 0.3);
+    this.bigScreenMesh.userData.bigScreen = true;
+    g.add(this.bigScreenMesh);
+
+    // Also tag the frame so aiming anywhere on the billboard triggers [E]
+    frame.userData.bigScreen = true;
+
+    // Cinema screen glow casting light onto the Ngã Ba!
+    this.bigScreenLight = new THREE.PointLight(0xffb85c, 28, 36, 1.4);
+    this.bigScreenLight.position.set(0, 5.2, 3.2);
+    g.add(this.bigScreenLight);
+
+    this.scene.add(g);
+    this._addCollider(xPos, zPos, 2.8, 13.5);
+  }
+
+  // Update the 3D Giant Screen surface with a YouTube thumbnail or live MP4 VideoTexture!
+  setBigScreenVideoTexture(texture) {
+    if (!this.bigScreenMesh) return;
+    this.bigScreenMesh.material.map = texture;
+    this.bigScreenMesh.material.needsUpdate = true;
+  }
+
+  setBigScreenYouTubePoster(videoId, labelText = 'ĐANG PHÁT VIDEO YOUTUBE') {
+    if (!this.bigScreenMesh) return;
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 576;
+    const ctx = c.getContext('2d');
+    const drawOverlay = () => {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.fillRect(0, 460, 1024, 116);
+      ctx.fillStyle = '#fde047';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 34px "Segoe UI", sans-serif';
+      ctx.fillText(`▶ ${labelText} — Bấm [E] để xem toàn màn hình / đổi link`, 512, 530);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.setBigScreenVideoTexture(tex);
+    };
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      ctx.drawImage(img, 0, 0, 1024, 576);
+      drawOverlay();
+    };
+    img.onerror = () => {
+      ctx.fillStyle = '#1e1b4b';
+      ctx.fillRect(0, 0, 1024, 576);
+      drawOverlay();
+    };
+    img.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
   }
 
   // 1. NHÀ CÓ XE BA GÁC (z = -23.5)

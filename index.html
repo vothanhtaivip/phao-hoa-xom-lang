@@ -46,8 +46,9 @@
   <!-- Top Right Quick Controls -->
   <div id="quick-actions" class="hidden">
     <div class="key-hint"><kbd>Chuột trái</kbd> Đặt pháo</div>
+    <div class="key-hint"><kbd>L</kbd> Cầm / Cất hộp quẹt</div>
     <div class="key-hint"><kbd>Q</kbd> Đổi góc nhìn (Thứ 1 / Thứ 3)</div>
-    <div class="key-hint"><kbd>E</kbd> Châm ngòi / Ngồi ghế đá</div>
+    <div class="key-hint"><kbd>E</kbd> Châm ngòi / Ngồi ghế / Xem TV</div>
     <div class="key-hint"><kbd>V</kbd> Nhảy quẩy Tết (3 điệu)</div>
     <div class="key-hint"><kbd>G</kbd> Đốt tất cả • <kbd>P</kbd> Xếp giàn mẫu</div>
     <div class="key-hint"><kbd>[</kbd> <kbd>]</kbd> Đổi nhạc Tết • <kbd>M</kbd> Tắt nhạc</div>
@@ -63,6 +64,7 @@
 
   <!-- Mobile Top-Right Utility Buttons -->
   <div id="mobile-top-btns" class="mobile-only hidden">
+    <button id="m-btn-lighter" class="m-chip" title="Cầm / Cất hộp quẹt">🔥 Quẹt</button>
     <button id="m-btn-cam" class="m-chip" title="Đổi góc nhìn">🎥 Góc nhìn</button>
     <button id="m-btn-dance" class="m-chip" title="Nhảy quẩy">💃 Quẩy</button>
     <button id="m-btn-preset" class="m-chip" title="Xếp giàn mẫu">🎆 Giàn</button>
@@ -88,6 +90,28 @@
 
   <!-- Bottom Inventory Hotbar -->
   <div id="hotbar" class="hidden"></div>
+
+  <!-- Giant Cinema Screen Video Modal (Ngã Ba Left Side) -->
+  <div id="screen-modal" class="hidden">
+    <div class="screen-modal-card">
+      <div class="screen-modal-head">
+        <span>📺 MÀN HÌNH LED NGÃ BA — XEM VIDEO CÙNG XÓM</span>
+        <button id="btn-close-screen" class="btn-close-x">✕ Đóng &amp; Chơi Tiếp</button>
+      </div>
+      <div class="screen-input-row">
+        <input type="text" id="screen-yt-input" placeholder="Dán link YouTube (Táo Quân, MV Tết, phim, bóng đá...)" />
+        <button id="btn-play-screen-yt" class="btn-small">▶ Phát YouTube</button>
+        <label class="btn-upload">
+          📁 Phát MP4 lên màn hình 3D
+          <input type="file" id="screen-mp4-input" accept="video/*" hidden />
+        </label>
+      </div>
+      <div class="screen-player-wrap">
+        <iframe id="screen-yt-iframe" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+        <div id="screen-placeholder">Dán link YouTube ở trên hoặc chọn file Video MP4 để phát trực tiếp lên màn hình khổng lồ!</div>
+      </div>
+    </div>
+  </div>
 
   <!-- Start / Pause Overlay -->
   <div id="overlay">

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio.js';
-import { MusicPlayer } from './music.js';
+import { MusicPlayer, extractYouTubeId } from './music.js';
 import { VillageWorld, createNameTagSprite } from './village.js';
 import { FIREWORK_CATALOG, FireworkSystem, createFireworkMesh } from './fireworks.js';
 
@@ -38,6 +38,16 @@ const mobileJoystick = document.getElementById('mobile-joystick');
 const mobileActions = document.getElementById('mobile-actions');
 const joystickBase = document.getElementById('joystick-base');
 const joystickKnob = document.getElementById('joystick-knob');
+const mBtnLighter = document.getElementById('m-btn-lighter');
+
+// Big Cinema Screen Modal Elements
+const screenModal = document.getElementById('screen-modal');
+const btnCloseScreen = document.getElementById('btn-close-screen');
+const screenYtInput = document.getElementById('screen-yt-input');
+const btnPlayScreenYt = document.getElementById('btn-play-screen-yt');
+const screenMp4Input = document.getElementById('screen-mp4-input');
+const screenYtIframe = document.getElementById('screen-yt-iframe');
+const screenPlaceholder = document.getElementById('screen-placeholder');
 
 const isTouchDevice =
   window.matchMedia('(pointer: coarse)').matches ||
@@ -235,6 +245,7 @@ lighterGroup.add(lighterLight);
 
 lighterGroup.position.set(0.34, -0.32, -0.52);
 lighterGroup.rotation.set(0.1, -0.25, 0.08);
+lighterGroup.visible = false; // Start empty-handed! Press L / Quẹt to pull out lighter
 camera.add(lighterGroup);
 scene.add(camera);
 
@@ -249,11 +260,15 @@ let isGrounded = true;
 let isLocked = false; // True while actively playing (PointerLock on PC or touch-active on Mobile)
 let slowMo = false;
 let isThirdPerson = false;
+let isHoldingLighter = false; // Default empty hands! Press L / Quẹt to hold lighter
 let isSitting = false;
 let sitTargetPos = null;
 let danceMode = 0; // 0: off, 1: Quẩy Tết, 2: Lắc lư chill, 3: Nhảy ăn mừng
 let joyX = 0;
 let joyY = 0;
+let hoveredBigScreen = false;
+let isScreenModalOpen = false;
+let screenVideoEl = null;
 const DANCE_NAMES = [
   'Dừng nhảy',
   '💃 Quẩy Nhạc Tết (Sôi Động)',
@@ -399,9 +414,85 @@ btnPlay.addEventListener('click', enterGame);
 
 document.addEventListener('pointerlockchange', () => {
   if (!isTouchDevice) {
-    setPlayingUI(document.pointerLockElement === renderer.domElement);
+    const locked = document.pointerLockElement === renderer.domElement;
+    if (isScreenModalOpen && !locked) {
+      isLocked = false;
+      crosshair.classList.add('hidden');
+      contextHint.classList.add('hidden');
+      return;
+    }
+    setPlayingUI(locked);
   }
 });
+
+// --- Giant LED Screen Modal Logic ---
+function openBigScreenModal() {
+  isScreenModalOpen = true;
+  screenModal.classList.remove('hidden');
+  if (document.pointerLockElement) {
+    document.exitPointerLock();
+  }
+  isLocked = false;
+  crosshair.classList.add('hidden');
+  contextHint.classList.add('hidden');
+}
+
+function closeBigScreenModal() {
+  isScreenModalOpen = false;
+  screenModal.classList.add('hidden');
+  screenYtIframe.src = '';
+  screenYtIframe.style.display = 'none';
+  screenPlaceholder.style.display = 'flex';
+  enterGame();
+}
+
+btnCloseScreen.addEventListener('click', closeBigScreenModal);
+
+btnPlayScreenYt.addEventListener('click', () => {
+  const id = extractYouTubeId(screenYtInput.value);
+  if (!id) {
+    showToast('⚠️ Link YouTube không hợp lệ! Hãy dán link dạng youtube.com/watch?v=...');
+    return;
+  }
+  if (!music.isMuted) music.toggleMute();
+  screenPlaceholder.style.display = 'none';
+  screenYtIframe.style.display = 'block';
+  screenYtIframe.src = `https://www.youtube.com/embed/${id}?autoplay=1&rel=0`;
+  village.setBigScreenYouTubePoster(id, 'ĐANG PHÁT VIDEO NGÃ BA');
+  showToast('📺 Đang phát video YouTube trên Màn Hình Lớn Ngã Ba!');
+});
+
+screenMp4Input.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  if (!music.isMuted) music.toggleMute();
+  if (!screenVideoEl) {
+    screenVideoEl = document.createElement('video');
+    screenVideoEl.loop = true;
+    screenVideoEl.playsInline = true;
+    screenVideoEl.crossOrigin = 'anonymous';
+  }
+  screenVideoEl.src = URL.createObjectURL(file);
+  screenVideoEl.play().catch(() => {});
+  const vTex = new THREE.VideoTexture(screenVideoEl);
+  vTex.colorSpace = THREE.SRGBColorSpace;
+  village.setBigScreenVideoTexture(vTex);
+  e.target.value = '';
+  closeBigScreenModal();
+  showToast(`📺 Đang phát trực tiếp "${file.name}" trên màn hình 3D Ngã Ba!`);
+});
+
+function handleToggleLighter() {
+  isHoldingLighter = !isHoldingLighter;
+  lighterGroup.visible = isHoldingLighter && !isThirdPerson;
+  if (mBtnLighter) mBtnLighter.classList.toggle('active-chip', isHoldingLighter);
+  if (isHoldingLighter) {
+    sound.playIgnite();
+    showToast('🔥 Đã rút hộp quẹt ra — Lại gần pháo bấm E để đốt!');
+  } else {
+    showToast('✋ Đã cất hộp quẹt (tay không)');
+  }
+}
 
 function handlePrimaryPlaceOrLoad() {
   const spec = FIREWORK_CATALOG[selectedSlot];
@@ -443,6 +534,10 @@ function handlePrimaryPlaceOrLoad() {
 }
 
 function handleInteractOrIgnite() {
+  if (hoveredBigScreen) {
+    openBigScreenModal();
+    return;
+  }
   if (isSitting) {
     isSitting = false;
     playerPos.x = 3.1;
@@ -464,7 +559,7 @@ function handleInteractOrIgnite() {
 function handleToggleCamera() {
   isThirdPerson = !isThirdPerson;
   taiAvatar.group.visible = isThirdPerson;
-  lighterGroup.visible = !isThirdPerson;
+  lighterGroup.visible = isHoldingLighter && !isThirdPerson;
   showToast(isThirdPerson ? '🎥 Góc nhìn thứ 3 (Nhân vật: Tài)' : '👁️ Góc nhìn thứ 1');
 }
 
@@ -595,6 +690,7 @@ const bindMobileBtn = (id, fn) => {
   });
 };
 
+bindMobileBtn('m-btn-lighter', handleToggleLighter);
 bindMobileBtn('m-btn-place', handlePrimaryPlaceOrLoad);
 bindMobileBtn('m-btn-ignite', handleInteractOrIgnite);
 bindMobileBtn('m-btn-jump', handleJump);
@@ -655,6 +751,8 @@ window.addEventListener('keydown', (e) => {
     }
   } else if (e.code === 'Minus' && FIREWORK_CATALOG.length >= 11) {
     selectSlot(10);
+  } else if (e.code === 'KeyL') {
+    handleToggleLighter();
   } else if (e.code === 'KeyE') {
     handleInteractOrIgnite();
   } else if (e.code === 'KeyQ') {
@@ -738,6 +836,10 @@ function tryIgniteHovered() {
     }
   }
   if (target && target.state === 'idle') {
+    if (!isHoldingLighter) {
+      showToast('🔥 Bấm phím [L] (hoặc nút 🔥 Quẹt) để rút hộp quẹt ra mới đốt được!');
+      return;
+    }
     const dist = getHorizontalDist(playerPos, target.position);
     if (dist > IGNITE_MAX_DIST) {
       showToast(`🔥 Phải tới gần hơn (dưới ${IGNITE_MAX_DIST}m) mới châm lửa được! (Đang cách ${dist.toFixed(1)}m)`);
@@ -777,6 +879,17 @@ function updateAiming() {
       while (obj && !obj.userData.bench) obj = obj.parent;
       if (obj && obj.userData.bench) hoveredBench = obj.userData.bench;
     }
+  }
+
+  // 1c. Check if aiming at the Giant LED Cinema Screen at Ngã Ba (within 24m)
+  hoveredBigScreen = false;
+  if (!hoveredFirework && !hoveredBench && village.bigScreenMesh) {
+    raycaster.far = 24;
+    const sHits = raycaster.intersectObject(village.bigScreenMesh.parent, true);
+    if (sHits.length > 0 && sHits[0].object.userData.bigScreen) {
+      hoveredBigScreen = true;
+    }
+    raycaster.far = 16;
   }
 
   // 2. Check ground placement point
@@ -829,9 +942,13 @@ function updateAiming() {
       const label = hoveredFirework.typeId === 'mortarTube'
         ? `Ống Cối (${hoveredFirework.loadedShell === 'shell8' ? 'Quả 8"' : 'Quả 3"'})`
         : hoveredFirework.spec.fullName;
-      contextHint.textContent = dist > IGNITE_MAX_DIST
-        ? `🔥 Lại gần hơn để châm ngòi ${label} (cách ${dist.toFixed(1)}m)`
-        : `[E / Chuột phải] Châm ngòi ${label}`;
+      if (!isHoldingLighter) {
+        contextHint.textContent = `🔥 Bấm [L] (hoặc nút Quẹt) rút hộp quẹt để châm ${label}`;
+      } else if (dist > IGNITE_MAX_DIST) {
+        contextHint.textContent = `🔥 Lại gần hơn để châm ngòi ${label} (cách ${dist.toFixed(1)}m)`;
+      } else {
+        contextHint.textContent = `[E / Chuột phải] Châm ngòi ${label}`;
+      }
     } else if (hoveredFirework.state === 'lit') {
       contextHint.textContent = `🔥 Ngòi đang cháy... lùi lại xem nào!`;
     } else if (hoveredFirework.state === 'active') {
@@ -839,6 +956,10 @@ function updateAiming() {
     } else {
       contextHint.textContent = `Vỏ pháo đã bắn (Bấm C để dọn)`;
     }
+  } else if (hoveredBigScreen) {
+    crosshair.classList.add('active-target');
+    contextHint.classList.remove('hidden');
+    contextHint.textContent = `📺 [E] Gắn link YouTube / Phát Video trên Màn Hình Lớn Ngã Ba`;
   } else if (hoveredBench) {
     crosshair.classList.add('active-target');
     contextHint.classList.remove('hidden');
