@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pháo Hoa Xóm Làng - Fireworks Mania Việt Nam</title>
+  <script type="module" crossorigin src="./assets/index-D1VFpra-.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BmRViYvS.css">
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Crosshair -->
+  <div id="crosshair" class="hidden">
+    <div class="ch-dot"></div>
+    <div class="ch-ring"></div>
+  </div>
+
+  <!-- Context Hint (when looking at a firework or placing fuse) -->
+  <div id="context-hint" class="hidden"></div>
+
+  <!-- Top Left Info Bar -->
+  <div id="top-bar" class="hidden">
+    <div class="brand-badge">
+      <span class="badge-icon">🎆</span>
+      <div>
+        <div class="brand-title">Pháo Hoa Xóm Làng</div>
+        <div class="brand-sub" id="time-label">Đêm Giao Thừa • Xóm Đình</div>
+      </div>
+    </div>
+    <div class="stats-pill">
+      <span id="hud-clock" class="hud-clock">🕒 23:55:00</span>
+      <span class="sep">|</span>
+      <span>Pháo: <strong id="stat-placed">0</strong></span>
+      <span class="sep">|</span>
+      <span>Bắn: <strong id="stat-launched">0</strong></span>
+    </div>
+    <div class="music-pill" id="music-hud">
+      <span class="music-icon">🎵</span>
+      <div class="music-info">
+        <div class="music-title" id="hud-music-title">Happy New Year — ABBA</div>
+        <div class="music-hint">[ / ] Đổi bài • M Tắt/Bật</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Right Quick Controls -->
+  <div id="quick-actions" class="hidden">
+    <div class="key-hint"><kbd>Chuột trái</kbd> Đặt pháo</div>
+    <div class="key-hint"><kbd>L</kbd> Cầm / Cất hộp quẹt</div>
+    <div class="key-hint"><kbd>Q</kbd> Đổi góc nhìn (Thứ 1 / Thứ 3)</div>
+    <div class="key-hint"><kbd>E</kbd> Châm ngòi / Ngồi ghế / Xem TV</div>
+    <div class="key-hint"><kbd>V</kbd> Nhảy quẩy Tết (3 điệu)</div>
+    <div class="key-hint"><kbd>G</kbd> Đốt tất cả • <kbd>P</kbd> Xếp giàn mẫu</div>
+    <div class="key-hint"><kbd>[</kbd> <kbd>]</kbd> Đổi nhạc Tết • <kbd>M</kbd> Tắt nhạc</div>
+    <div class="key-hint"><kbd>N</kbd> Đổi giờ • <kbd>T</kbd> Quay chậm</div>
+    <div class="key-hint"><kbd>C</kbd> Dọn vỏ pháo • <kbd>ESC</kbd> Menu/Nhạc</div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container"></div>
+
+  <!-- New Year Countdown / 00:00 Banner -->
+  <div id="countdown-banner" class="hidden"></div>
+
+  <!-- Mobile Top-Right Utility Buttons -->
+  <div id="mobile-top-btns" class="mobile-only hidden">
+    <button id="m-btn-lighter" class="m-chip" title="Cầm / Cất hộp quẹt">🔥 Quẹt</button>
+    <button id="m-btn-cam" class="m-chip" title="Đổi góc nhìn">🎥 Góc nhìn</button>
+    <button id="m-btn-dance" class="m-chip" title="Nhảy quẩy">💃 Quẩy</button>
+    <button id="m-btn-preset" class="m-chip" title="Xếp giàn mẫu">🎆 Giàn</button>
+    <button id="m-btn-all" class="m-chip" title="Đốt tất cả">💥 Đốt hết</button>
+    <button id="m-btn-music" class="m-chip" title="Đổi nhạc">🎵 Nhạc</button>
+    <button id="m-btn-clear" class="m-chip" title="Dọn vỏ pháo">🧹 Dọn</button>
+    <button id="m-btn-menu" class="m-chip m-chip-menu" title="Menu & Nhạc">⏸️ Menu</button>
+  </div>
+
+  <!-- Mobile Virtual Thumb Joystick (Bottom Left) -->
+  <div id="mobile-joystick" class="mobile-only hidden">
+    <div id="joystick-base">
+      <div id="joystick-knob"></div>
+    </div>
+  </div>
+
+  <!-- Mobile Primary Action Buttons (Bottom Right) -->
+  <div id="mobile-actions" class="mobile-only hidden">
+    <button id="m-btn-jump" class="m-act-btn m-act-sm">⬆️</button>
+    <button id="m-btn-place" class="m-act-btn m-act-place">📦<span>Đặt/Nạp</span></button>
+    <button id="m-btn-ignite" class="m-act-btn m-act-ignite">🔥<span>Châm/Ngồi</span></button>
+  </div>
+
+  <!-- Bottom Inventory Hotbar -->
+  <div id="hotbar" class="hidden"></div>
+
+  <!-- Giant Cinema Screen Video Modal (Ngã Ba Left Side) -->
+  <div id="screen-modal" class="hidden">
+    <div class="screen-modal-card" style="width:min(580px,94vw);">
+      <div class="screen-modal-head">
+        <span>📺 GẮN LINK VIDEO LÊN MÀN HÌNH 3D NGÃ BA</span>
+        <button id="btn-close-screen" class="btn-close-x">✕ Đóng</button>
+      </div>
+      <div class="screen-input-row">
+        <input type="text" id="screen-yt-input" placeholder="Dán link YouTube (Táo Quân, Độ Mixi, MV Tết, phim...)" />
+        <button id="btn-play-screen-yt" class="btn-small">▶ Chiếu Lên 3D</button>
+      </div>
+      <div class="screen-input-row" style="justify-content:space-between;align-items:center;">
+        <label class="btn-upload">
+          📁 Hoặc chọn file Video MP4 từ máy
+          <input type="file" id="screen-mp4-input" accept="video/*" hidden />
+        </label>
+        <button id="btn-stop-screen" class="btn-chip">⏹ Tắt Video</button>
+      </div>
+      <div style="font-size:12px;color:#94a3b8;">
+        Bấm <strong>▶ Chiếu Lên 3D</strong> là khung tự tắt và video phát thẳng trực tiếp trên màn hình LED khổng lồ ngoài Ngã Ba luôn!
+      </div>
+    </div>
+  </div>
+
+  <!-- Start / Pause Overlay -->
+  <div id="overlay">
+    <div class="menu-card">
+      <div class="menu-lanterns">🏮 🎆 🏮</div>
+      <h1>PHÁO HOA XÓM LÀNG</h1>
+      <p class="menu-subtitle">Giả lập đốt pháo hoa góc nhìn thứ nhất — Phiên bản Tết Việt Nam</p>
+      
+      <div class="controls-grid">
+        <div class="ctrl-item"><strong>WASD + Shift / Space</strong><span>Chạy &amp; nhảy quanh xóm</span></div>
+        <div class="ctrl-item"><strong>1 - 9 / Lăn chuột</strong><span>Cối 3"/8", Z121 25q, Giàn TQ 49/100q</span></div>
+        <div class="ctrl-item"><strong>Chuột trái</strong><span>Đặt pháo / Nối dây cháy chậm</span></div>
+        <div class="ctrl-item"><strong>E / Chuột phải</strong><span>Châm lửa đốt pháo</span></div>
+      </div>
+
+      <div class="music-box">
+        <div class="music-box-head">
+          <span>🎵 Nhạc Nền YouTube Gốc (Bản Chuẩn)</span>
+          <label class="btn-upload">
+            📁 Thêm MP3
+            <input type="file" id="music-file-input" accept="audio/*" hidden />
+          </label>
+        </div>
+        <div class="music-controls-row">
+          <select id="music-select"></select>
+          <input type="range" id="music-volume" min="0" max="100" value="48" title="Âm lượng nhạc" />
+        </div>
+        <div class="yt-custom-row">
+          <input type="text" id="yt-url-input" placeholder="Hoặc dán link YouTube bài bất kỳ..." />
+          <button id="btn-add-yt" class="btn-small">Phát</button>
+        </div>
+      </div>
+
+      <div class="clock-box">
+        <div class="clock-box-head">
+          <span>🕒 Giờ Giao Thừa: <strong id="menu-clock-display">23:55:00</strong></span>
+          <div class="clock-quick-btns">
+            <button id="btn-time-2355" class="btn-chip">23:55</button>
+            <button id="btn-time-235950" class="btn-chip">23:59:50</button>
+            <button id="btn-time-0000" class="btn-chip btn-chip-gold">00:00</button>
+          </div>
+        </div>
+        <div class="clock-custom-row">
+          <input type="time" id="clock-time-input" value="23:55" />
+          <button id="btn-set-time" class="btn-small">Đặt giờ</button>
+        </div>
+      </div>
+
+      <button id="btn-play" class="btn-primary">🔥 VÀO XÓM ĐỐT PHÁO</button>
+      <div class="menu-foot">Mẹo: Bấm <strong>P</strong> để xếp nhanh một giàn pháo Giao Thừa giữa sân đình rồi bấm <strong>G</strong> để thưởng thức!</div>
+    </div>
+  </div>
+
+</body>
+</html>
